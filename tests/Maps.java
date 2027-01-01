@@ -85,7 +85,7 @@ public class Maps {
         if (UNUSED.contains(i + 1)) continue;
         if (stat(1) > 0) { unknown++; System.out.println("Unknown blocks " + i + " " + x + "," + y + " " + stat(1)); }
         if (stat(0) < 38000) { low++; System.out.println("Partial " + i + " " + x + "," + y + " " + stat(0)); }
-        if (x == w / 30 * 15 && y == h / 20 * 10)
+        if (args.length > 2 && x == w / 30 * 15 && y == h / 20 * 10)
           save(args[2] + "/" + String.format("%03d", i + 1) + ".png");
       }
     }

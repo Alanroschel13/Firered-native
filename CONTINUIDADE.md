@@ -1,5 +1,15 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.18 — materiais de Pallet no mapa
+
+O empacotador aplica `tools/Materials.java` aos 62 atlas durante o build. As amostras vêm da pintura `hd/pallet.jpg`. Os arquivos em `build/hd` continuam sendo a base limpa. Evite usar atlas extraídos do APK como entrada de outro build porque os efeitos seriam aplicados novamente.
+
+- O terreno recebe tufos e pedras no material compartilhado e relevo nas transições de terra e grama. O motor já posiciona esse material em coordenadas do mundo.
+- Placas, cercas e arbustos usam recortes da pintura. A máscara identifica os pixels que recebem a sombra e a textura do chão. As colisões continuam sob controle da ROM.
+- Os intervalos de telhado são locais a cada conjunto de blocos. Cerulean inclui pedaços de cerca no próprio telhado e tem tratamento específico. Para acrescentar um intervalo use linha, primeira e última coluna, a partir de zero. O índice dos conjuntos secundários começa em 640 na ROM.
+- A pintura original de Pallet, os personagens e o código executado a cada quadro foram preservados. Foi conferido um enquadramento de Pallet idêntico à 0.17 e foram inspecionadas cenas de Cerulean, Viridian, Pewter, Vermilion, Celadon e Rota 1.
+- Validação no host com os novos atlas em 364 mapas e 2.166 telas, zero blocos desconhecidos e zero telas parciais. Isso verifica a cobertura técnica. A revisão artística individual de todos os prédios, interiores e transições e o desempenho no celular ainda estão em aberto.
+
 ## Versão 0.17 — cabelos dos NPCs
 
 A referência visual é a [pasta de sprites de mapa do FireRed](https://github.com/pret/pokefirered/tree/ce6406d8c2eaf46d543c8a2606de0c3cb1951982/graphics/object_events/pics/people). Compare os três primeiros quadros de cada arquivo com a frente, as costas e o perfil do personagem HD. As formas são adaptações desenhadas para as proporções da folha HD.

@@ -24,7 +24,8 @@ mkdir -p "$tmp/assets/hd/people"
 cp hd/people/*.png "$atlas"/people/t*.png "$tmp/assets/hd/people/"
 cp hd/materials.png hd/pallet.jpg hd/pallet.png "$atlas"/08*.{jpg,png} "$tmp/assets/hd/"
 cp LICENSE-mGBA "$tmp/assets/"
-java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java
+java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java tools/Materials.java
+java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Materials "$atlas" "$tmp/assets/hd"
 java -Djava.awt.headless=true -cp "$tmp/packer" br.firered.PackArt "$tmp/assets/battle.rgb565"
 cp /tmp/arm/libmgba_libretro.so "$tmp/lib/arm64-v8a/"
 cd "$tmp"

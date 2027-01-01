@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.18
+
+O mapa HD usa materiais de Pallet em telhados, arbustos, placas, cercas, grama e caminhos. A aplicação é feita durante a montagem do APK. Veja os [detalhes de cobertura](CONTINUIDADE.md).
+
 ## Versão 0.17
 
 Nove folhas de personagens receberam novos cortes de cabelo com base nos sprites de mapa de FireRed. A [tabela de referências](CONTINUIDADE.md) indica o original de cada desenho.
