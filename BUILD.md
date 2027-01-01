@@ -42,3 +42,5 @@ O ícone fica em res/drawable-nodpi. Os recursos Android são compilados com aap
 A suíte de testes inclui tests/cheats.c com as 256 combinações simuladas dos oito interruptores. O replay JNI executa a mesma caminhada com e sem encontros e repete uma batalha da Rota 1 para comparar ataque normal, aumentado, dano extremo, Turbo A e o retorno ao dano normal.
 
 Na versão 0.7, tests/cheats.c também verifica os três novos efeitos com as 2.048 combinações de interruptores. O teste JNI duplica o inicial em uma cópia do estado da Rota 1 e verifica as quatro combinações de EXP. Para a captura, o teste despacha diretamente o comando de lançar uma Poké Bola e confere os scripts de falha, sucesso e bloqueio por treinador. Essa simulação não testa a interface da mochila ou o consumo da bola.
+
+Na versão 0.10, recopie native/*.h antes de compilar o núcleo Android e o de teste JNI. Execute jni-test.sh a partir da raiz, onde o teste encontra docs/pallet-conceito.png e hd/materials.png. Após compilar, execute `java tests/CheckHD.java FireRed.apk` com JDK 11 ou mais recente para conferir o atlas, as texturas e os dois conjuntos primários usados pelos layouts desta ROM.

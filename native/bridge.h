@@ -40,6 +40,7 @@ int playFrame(int input){
 }
 #if defined(__ANDROID__) || defined(TEST_JNI)
 #include <jni.h>
+#include "field.h"
 JNIEXPORT void JNICALL Java_br_firered_Campaign_setCheats(JNIEnv* e,jclass cls,jint mask){
  cheatMask=mask&2047u;
  rapidPhase=0;

@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.10
+
+**Menu → Mapa e batalhas → HD** ativa a camada gráfica durante a campanha. Pallet usa o desenho aprovado. Os demais mapas recebem materiais compartilhados e mantêm detalhes da ROM. Veja a [cobertura e os limites da versão](CONTINUIDADE.md).
+
 ## Versão 0.9
 
 O exterior em **Menu → Explorar Pallet HD • prévia** usa a [arte aprovada](docs/pallet-conceito.png) e uma [folha de nove poses](hd/trainer.png). O botão abaixo do direcional troca o visual. A campanha permanece separada.
@@ -36,7 +40,7 @@ A campanha abre com o núcleo mGBA 0.10.5 compilado para ARM64. O código de jog
 
 Use START e o menu de salvar do jogo para gravar a campanha. A aplicação persiste a memória Flash de 128 KiB em campanha.sav no armazenamento privado a cada 180 quadros e ao pausar. Use Menu → Exportar save após concluir SALVAR para guardar um arquivo .sav fora do app. Desinstalar o app apaga os dados locais. A mudança para o segundo plano não cria um ponto de restauração da sessão.
 
-Toque em Menu → Cenários para alternar entre o visual do GBA e as ilustrações em perspectiva. O renderizador identifica o mapa pela estrutura em 0x02036E18 e a camada BG3 pela tabela de blocos em VRAM. A substituição mantém sprites e interface. A vegetação é animada por grupos de lâminas com fases distintas e a água por deslocamento horizontal.
+Toque em Menu → Mapa e batalhas para alternar entre o visual do GBA e as ilustrações em perspectiva. O renderizador identifica o mapa pela estrutura em 0x02036E18 e a camada BG3 pela tabela de blocos em VRAM. A substituição mantém sprites e interface. A vegetação é animada por grupos de lâminas com fases distintas e a água por deslocamento horizontal.
 
 | Arquivo | Locais |
 | --- | --- |

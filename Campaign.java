@@ -13,6 +13,8 @@ import java.util.Arrays;
 
 public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
+  static native int fieldFrame(java.nio.ByteBuffer buffer);
+  static native void fieldArt(int[] data, boolean town);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
   static native void setCheats(int mask);
@@ -216,7 +218,7 @@ public class Campaign extends Activity {
                .setTitle("FireRed  /  Pausa")
                .setItems(
                    new String[] {"Continuar", "Cheats  •  " + Integer.bitCount(cheats) + " ativos",
-                       "Controles", "Cenários • " + (fancy ? "Redesenhados" : "GBA"),
+                       "Controles", "Mapa e batalhas • " + (fancy ? "HD" : "GBA"),
                        "Exportar save (.sav)", "Explorar Pallet HD • prévia", "Sair do jogo"},
                    (d, i) -> {
                      if (i == 1)
@@ -444,8 +446,57 @@ public class Campaign extends Activity {
     int mask, tap, count;
     boolean active;
 
+    Bitmap hdScreen, trainer;
+    java.nio.ByteBuffer fieldBuffer;
+    final Paint hdPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    final Rect[] poses = new Rect[9];
+    int fieldCode = -1;
+    Bitmap readField(String asset) throws IOException {
+      try (InputStream in = getAssets().open("hd/" + asset + ".png")) {
+        Bitmap b = BitmapFactory.decodeStream(in);
+        if (b == null) throw new IOException(asset);
+        return b;
+      }
+    }
+    void loadField() throws IOException {
+      for (String name : new String[]{"pallet", "materials"}) {
+        Bitmap b = readField(name);
+        int w = b.getWidth(), h = b.getHeight();
+        int[] colors = new int[w*h];
+        b.getPixels(colors, 0, w, 0, 0, w, h);
+        fieldArt(colors, name.equals("pallet"));
+        b.recycle();
+      }
+      trainer = readField("trainer");
+      int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
+      for (int i = 0; i < cells.length; i++) {
+        int column = cells[i] % 3, row = cells[i] / 3;
+        int center = 220 + 405 * column - (row == 2 ? 5 : 0);
+        int bottom = 346 + row * 418 + (column == 0 ? 0 : 8);
+        poses[i] = new Rect(center - 120, bottom - 306, center + 120, bottom + 8);
+      }
+      fieldBuffer = java.nio.ByteBuffer.allocateDirect(960 * 640 * 4);
+      hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
+    }
+    void present() {
+      fieldCode = fancy && hdScreen != null ? fieldFrame(fieldBuffer) : -1;
+      if (fieldCode >= 0) {
+        fieldBuffer.rewind();
+        hdScreen.copyPixelsFromBuffer(fieldBuffer);
+      } else {
+        buf.rewind();
+        screen.copyPixelsFromBuffer(buf);
+      }
+    }
     Pad() {
       super(Campaign.this);
+      try {
+        loadField();
+      } catch (IOException | OutOfMemoryError ex) {
+        hdScreen = trainer = null;
+        fieldBuffer = null;
+        Toast.makeText(Campaign.this, "Mapa clássico ativo. Arte HD indisponível.", Toast.LENGTH_LONG).show();
+      }
     }
     void start() {
       if (active)
@@ -506,8 +557,7 @@ public class Campaign extends Activity {
       if (now >= deadline)
         deadline = now + 16742706;
       if (changed) {
-        buf.rewind();
-        screen.copyPixelsFromBuffer(buf);
+        present();
         invalidate();
       }
       Choreographer.getInstance().postFrameCallback(this);
@@ -515,7 +565,21 @@ public class Campaign extends Activity {
     final RectF dst = new RectF();
     public void screen(float x, float y, float width, float height) {
       dst.set(x, y, x + width, y + height);
-      canvas.drawBitmap(screen, null, dst, null);
+      if (fieldCode < 0) {
+        canvas.drawBitmap(screen, null, dst, null);
+        return;
+      }
+      canvas.drawBitmap(hdScreen, null, dst, hdPaint);
+      int pose = (fieldCode & 15) - 1;
+      if (pose < 0) return;
+      canvas.save();
+      canvas.translate(x + width / 2, y + height * 88 / 160);
+      canvas.scale(width / 240 * ((fieldCode & 16) != 0 ? -1 : 1), height / 160);
+      int covered = fieldCode >> 6;
+      if (covered > 0) canvas.clipRect(-10, -25, 10, -covered + .5f);
+      dst.set(-9.5f, -24, 9.5f, .85f);
+      canvas.drawBitmap(trainer, poses[pose], dst, hdPaint);
+      canvas.restore();
     }
     protected void onDraw(Canvas c) {
       c.drawColor(Deck.BACK);

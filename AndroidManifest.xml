@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.firered" android:versionCode="10" android:versionName="0.9">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.firered" android:versionCode="11" android:versionName="0.10">
  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="35"/>
  <application android:icon="@drawable/ember" android:label="FireRed PT-BR" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
   <activity android:screenOrientation="sensorLandscape" android:name=".Main" android:exported="false"/>

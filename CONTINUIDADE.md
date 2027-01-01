@@ -1,6 +1,23 @@
 # Continuidade do FireRed PT-BR HD
 
-## Versão 0.9 — direção aprovada
+## Versão 0.10 — camada de mapa na campanha principal
+
+**Menu → Mapa e batalhas** alterna entre HD e GBA. A opção aproveita a preferência de cenários anterior. Quem já tinha desativado os cenários precisa reativá-los. A exploração independente da 0.9 continua disponível.
+
+### Como a arte entra no jogo
+
+- O núcleo continua responsável por movimentos, colisões, NPCs, eventos, diálogos e saves. Campaign.Pad chama fieldFrame uma vez por quadro apresentado, inclusive nas velocidades de 2× a 4×. A camada de 960 × 640 usa texturas próprias. O quadro original permanece disponível para voltar ao modo GBA.
+- native/field.h reconhece os registros das três camadas de cenário e lê as peças em VRAM, com suas paletas e orientação. O compositor só troca o fundo quando a cor observada coincide com a do cenário. O conteúdo da camada de texto é protegido. Efeitos de mistura, menus e transições que não correspondem a um quadro de exploração podem voltar ao original.
+- Em Pallet a posição da câmera é estimada pelas construções e caminhos visíveis. Se faltar referência suficiente, entra o tratamento compartilhado. O treinador parado da imagem é coberto com piso adjacente. As nove poses de Red são selecionadas pela correspondência do sprite em memória, com recorte em caso de oclusão inferior. Outros personagens e poses especiais continuam com sprites originais.
+- As demais áreas usam peças compartilhadas, incluindo árvores, flores, água, grama, grama alta com vento e pisos. hd/materials.png fornece variações de superfície para os detalhes que mantêm os desenhos e a paleta da ROM. O tratamento é parcial. Prédios, móveis, NPCs e ginásios ainda não têm todos arte exclusiva. Os 63 cenários de batalha anteriores continuam separados da camada de exploração.
+
+### Verificação e continuidade
+
+A tabela desta revisão contém 181 layouts com o conjunto geral e 183 com o conjunto de edifícios. A contagem exclui referências nulas e Unused1. CheckHD examina os ponteiros da ROM e as dimensões dos arquivos no pacote. Essa verificação não simula uma visita aos 364 layouts.
+
+O replay JNI verifica a ativação nas casas, em Pallet, no laboratório e na Rota 1, a seleção de Red e a saída da camada durante batalhas. O teste em computador não executa a composição final do Canvas do Android. Em aparelho ARM64, conferir câmera em movimento, placas, portas, oclusão na grama e desempenho. Priorizar revisão visual da Floresta de Viridian, ginásios, cavernas escuras, surfe, bicicleta e Ilhas Sevii. Para ampliar o nível de detalhe, cadastrar novas peças e fachadas por conjunto secundário, mantendo os eventos dinâmicos da ROM visíveis.
+
+## Histórico da versão 0.9 — direção aprovada
 
 A prioridade é reconhecer FireRed à primeira vista. Preservar a câmera, os caminhos verde-menta, as árvores em camadas, as proporções do mapa e os contornos do treinador.
 
