@@ -2,7 +2,18 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
-## Versão 0.5.1
+## Versão 0.6
+
+Abra **Menu → Cheats** na campanha. Cada interruptor controla um efeito do núcleo. Todos começam desligados em um processo novo. Use **Desligar todos** para limpar a seleção atual. Os estados de jogo não guardam a seleção de cheats.
+
+- Sem encontros aleatórios usa a opção interna do jogo para encontros comuns ao andar ou surfar. Eventos de história, pesca e treinadores seguem as regras do jogo.
+- Turbo A repete o botão quando mantido pressionado e também pode confirmar opções em diálogos.
+- Ataque e defesa incluem os atributos especiais. Velocidade, precisão e evasão elevam os respectivos estágios do Pokémon em campo.
+- Dano extremo aumenta o poder ofensivo do jogador e reduz a defesa do adversário. Imunidades e golpes com dano fixo podem manter suas regras.
+
+Use um estado antes de experimentar. O núcleo aplica mudanças temporárias na RAM e retira os valores inseridos ao fim do quadro. As consequências de ações realizadas, como vitórias e experiência, permanecem na partida. A implementação depende da revisão PT-BR verificada pelo build.
+
+## Interface e campanha
 
 A tela cheia é ativada depois que a janela recebeu foco e os controles foram anexados. Os cenários são convertidos para RGB565 durante a compilação com tools/PackArt.java. Em caso de falha de leitura, a tela informa a etapa sem substituir o save.
 

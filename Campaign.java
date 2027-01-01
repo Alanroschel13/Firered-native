@@ -12,10 +12,10 @@ import java.nio.ShortBuffer;
 import java.util.Arrays;
 
 public class Campaign extends Activity {
-
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
+  static native void setCheats(int mask);
   static native byte[] capture();
   static native boolean restore(byte[] data);
   static native void advance(int keys, int extra, boolean fancy);
@@ -25,17 +25,18 @@ public class Campaign extends Activity {
   byte[] saved = new byte[131072], next = new byte[131072];
   boolean fancy;
   short[] art() throws IOException {
-    short[] result=new short[63*38400];
-    byte[] block=new byte[38400*2];
-    try(DataInputStream in=new DataInputStream(getAssets().open("battle.rgb565"))){
-      ShortBuffer colors=java.nio.ByteBuffer.wrap(block)
-          .order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer();
-      for(int i=0;i<63;i++){
+    short[] result = new short[63 * 38400];
+    byte[] block = new byte[38400 * 2];
+    try (DataInputStream in = new DataInputStream(getAssets().open("battle.rgb565"))) {
+      ShortBuffer colors =
+          java.nio.ByteBuffer.wrap(block).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+      for (int i = 0; i < 63; i++) {
         in.readFully(block);
         colors.position(0);
-        colors.get(result,i*38400,38400);
+        colors.get(result, i * 38400, 38400);
       }
-      if(in.read()!=-1)throw new IOException("Arquivo de cenários inválido");
+      if (in.read() != -1)
+        throw new IOException("Arquivo de cenários inválido");
     }
     return result;
   }
@@ -48,7 +49,8 @@ public class Campaign extends Activity {
     loading.setText("FireRed  •  Carregando…");
     setContentView(loading);
     loading.post(() -> {
-      if (!isFinishing() && !isDestroyed()) openGame(loading);
+      if (!isFinishing() && !isDestroyed())
+        openGame(loading);
     });
   }
   private void openGame(android.widget.TextView loading) {
@@ -58,10 +60,10 @@ public class Campaign extends Activity {
     haptics = getPreferences(0).getBoolean("haptic", true);
     file = new AtomicFile(new File(getFilesDir(), "campanha.sav"));
     fancy = getPreferences(0).getBoolean("art", true);
-    String stage="núcleo ARM64";
+    String stage = "núcleo ARM64";
     try {
       System.loadLibrary("mgba_libretro");
-      stage="save";
+      stage = "save";
       Arrays.fill(saved, (byte) 255);
       if (file.getBaseFile().exists() || new File(file.getBaseFile() + ".bak").exists()) {
         saved = file.readFully();
@@ -69,30 +71,33 @@ public class Campaign extends Activity {
           throw new IOException();
       }
       if (!ready) {
-        stage="ROM";
+        stage = "ROM";
         byte[] rom = new byte[1 << 24];
         try (DataInputStream in = new DataInputStream(getAssets().open("game.gba"))) {
           in.readFully(rom);
         }
-        stage="cenários";
-        short[] scenes=art();
-        stage="inicialização do núcleo";
+        stage = "cenários";
+        short[] scenes = art();
+        stage = "inicialização do núcleo";
         ready = boot(rom, scenes, saved);
         if (!ready)
           throw new IOException();
       }
-      stage="controles";
+      stage = "controles";
       pad = new Pad();
       setContentView(pad);
       getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-      if (foreground) pad.start();
-      if (hasWindowFocus()) immersive();
+      if (foreground)
+        pad.start();
+      if (hasWindowFocus())
+        immersive();
     } catch (IOException | RuntimeException | LinkageError ex) {
-      if(pad!=null)pad.stop();
-      pad=null;
-      android.util.Log.e("FireRed",stage,ex);
-      loading.setText("Falha ao abrir • "+stage+"\n"+ex.getClass().getSimpleName()
-          +"\nMantenha o aplicativo instalado para preservar os saves.");
+      if (pad != null)
+        pad.stop();
+      pad = null;
+      android.util.Log.e("FireRed", stage, ex);
+      loading.setText("Falha ao abrir • " + stage + "\n" + ex.getClass().getSimpleName()
+          + "\nMantenha o aplicativo instalado para preservar os saves.");
       setContentView(loading);
     }
   }
@@ -167,9 +172,10 @@ public class Campaign extends Activity {
   }
   @SuppressWarnings("deprecation")
   void immersive() {
-    if (pad == null || !pad.isAttachedToWindow() || !hasWindowFocus()) return;
-    pad.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
-        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+    if (pad == null || !pad.isAttachedToWindow() || !hasWindowFocus())
+      return;
+    pad.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
   }
   public void onWindowFocusChanged(boolean focus) {
     super.onWindowFocusChanged(focus);
@@ -208,27 +214,93 @@ public class Campaign extends Activity {
     pauseGame();
     dialog(new AlertDialog.Builder(this)
                .setTitle("FireRed  /  Pausa")
-               .setItems(new String[] {"Continuar", "Controles",
-                             "Cenários • " + (fancy ? "Redesenhados" : "GBA"),
-                             "Exportar save (.sav)", "Explorar Pallet nativa", "Sair do jogo"},
+               .setItems(
+                   new String[] {"Continuar", "Cheats  •  " + Integer.bitCount(cheats) + " ativos",
+                       "Controles", "Cenários • " + (fancy ? "Redesenhados" : "GBA"),
+                       "Exportar save (.sav)", "Explorar Pallet nativa", "Sair do jogo"},
                    (d, i) -> {
                      if (i == 1)
+                       cheatsMenu();
+                     if (i == 2)
                        controls();
-                     if (i == 2) {
+                     if (i == 3) {
                        fancy = !fancy;
                        getPreferences(0).edit().putBoolean("art", fancy).apply();
                      }
-                     if (i == 3)
-                       exportSave();
                      if (i == 4)
-                       startActivity(new Intent(this, Main.class));
+                       exportSave();
                      if (i == 5)
+                       startActivity(new Intent(this, Main.class));
+                     if (i == 6)
                        dialog(new AlertDialog.Builder(this)
                                   .setTitle("Sair da campanha?")
                                   .setMessage("O progresso que você não salvou pode ser perdido.")
                                   .setPositiveButton("Sair", (v, j) -> finish())
                                   .setNegativeButton("Voltar", null));
                    }));
+  }
+  // Session only: a fresh app process always starts with cheats off.
+  static int cheats;
+  int dp(int n) {
+    return Math.round(n * getResources().getDisplayMetrics().density);
+  }
+  void cheatsMenu() {
+    String[] names = {"Sem encontros aleatórios", "Turbo A", "Ataque máximo", "Defesa máxima",
+        "Velocidade máxima", "Precisão elevada", "Evasão elevada", "Dano extremo"};
+    String[] details = {"Evita lutas ao caminhar e surfar. Treinadores continuam ativos.",
+        "Segure A para repetir. Também confirma escolhas.",
+        "Eleva o ataque físico e especial em batalha.",
+        "Eleva a defesa física e especial em batalha.",
+        "Aumenta a velocidade do Pokémon. Golpes prioritários ainda valem.",
+        "Aumenta a chance de acertar golpes.", "Aumenta a chance de desviar de golpes.",
+        "Aumenta muito o dano. Desligue antes de tentar capturar."};
+    android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+    android.widget.LinearLayout list = new android.widget.LinearLayout(this);
+    list.setOrientation(android.widget.LinearLayout.VERTICAL);
+    list.setPadding(dp(18), dp(6), dp(18), dp(8));
+    scroll.addView(list);
+    android.widget.TextView info = new android.widget.TextView(this);
+    info.setText(
+        "Só nesta sessão. Salve um estado antes de usar. Desligar não desfaz ações realizadas.");
+    info.setTextColor(Deck.GOLD);
+    info.setTextSize(13);
+    info.setPadding(dp(6), dp(6), dp(6), dp(10));
+    list.addView(info, -1, -2);
+    android.widget.Switch[] toggles = new android.widget.Switch[names.length];
+    for (int i = 0; i < names.length; i++) {
+      final int bit = 1 << i;
+      android.widget.Switch toggle = new android.widget.Switch(this);
+      toggles[i] = toggle;
+      toggle.setChecked((cheats & bit) != 0);
+      android.text.SpannableString text =
+          new android.text.SpannableString(names[i] + "\n" + details[i]);
+      text.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, names[i].length(), 0);
+      text.setSpan(
+          new android.text.style.RelativeSizeSpan(.82f), names[i].length(), text.length(), 0);
+      text.setSpan(new android.text.style.ForegroundColorSpan(Deck.MUTED), names[i].length(),
+          text.length(), 0);
+      toggle.setText(text);
+      toggle.setTextSize(16);
+      toggle.setTextColor(Deck.LIGHT);
+      toggle.setSwitchPadding(dp(14));
+      toggle.setPadding(dp(6), dp(11), dp(6), dp(11));
+      toggle.setMinHeight(dp(62));
+      toggle.setThumbTintList(new android.content.res.ColorStateList(
+          new int[][] {{android.R.attr.state_checked}, {}}, new int[] {Deck.GOLD, Deck.MUTED}));
+      toggle.setOnCheckedChangeListener((v, on) -> {
+        cheats = on ? cheats | bit : cheats & ~bit;
+        setCheats(cheats);
+      });
+      list.addView(toggle, -1, -2);
+    }
+    dialog(new AlertDialog.Builder(this)
+               .setTitle("Cheats da campanha")
+               .setView(scroll)
+               .setNeutralButton("Desligar todos", null)
+               .setPositiveButton("Voltar ao jogo", null));
+    current.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+      for (android.widget.Switch toggle : toggles) toggle.setChecked(false);
+    });
   }
   void controls() {
     boolean[] values = {stick, large, swap, haptics};
@@ -282,7 +354,7 @@ public class Campaign extends Activity {
                                 .setTitle(names[i])
                                 .setMessage(save ? "Substituir o estado deste espaço?"
                                                  : "Voltar a este ponto? Você perderá o progresso "
-                                                   + "atual que não salvou.")
+                                            + "atual que não salvou.")
                                 .setPositiveButton(save ? "Substituir" : "Carregar",
                                     (v, j) -> {
                                       if (save)
@@ -340,7 +412,10 @@ public class Campaign extends Activity {
   }
   @Override
   public void onBackPressed() {
-    if(pad==null)finish();else menu();
+    if (pad == null)
+      finish();
+    else
+      menu();
   }
   protected void onResume() {
     super.onResume();

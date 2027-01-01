@@ -11,15 +11,18 @@ public class Campaign {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int step(int key, short[] vision, short[] audio, boolean fancy);
   static native void backup(byte[] save);
+  static native void setCheats(int mask);
   static native byte[] capture();
   static native boolean restore(byte[] data);
   static native void advance(int keys, int extra, boolean fancy);
   public static void main(String[] args) throws Exception {
     byte[] rom = Files.readAllBytes(Paths.get(args[0])), save = new byte[131072];
     Arrays.fill(save, (byte) 255);
-    short[] art = new short[63*38400];
-    java.nio.ByteBuffer.wrap(Files.readAllBytes(Paths.get(args[1]+".rgb565")))
-        .order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(art);
+    short[] art = new short[63 * 38400];
+    java.nio.ByteBuffer.wrap(Files.readAllBytes(Paths.get(args[1] + ".rgb565")))
+        .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        .asShortBuffer()
+        .get(art);
     if (rom.length != 16777216 || !boot(rom, art, save))
       throw new IOException();
     String seq = new String(Files.readAllBytes(Paths.get("replay.c")), "UTF-8")
@@ -88,16 +91,32 @@ public class Campaign {
     String walk =
         "d90 w100 l10 w15 d40 w120 l80 w20 u110 w25 u170 w22 r16 w24 u170 w75 d12 w18 r29 w24 u165 "
         + "w84 a520 w100 b10 w30 b10 w30 u210 w155 r92 w60 u70 w320 a42 w250";
-    for (String s : walk.split(" ")) {
-      int n = Integer.parseInt(s.substring(1));
-      char key = s.charAt(0);
-      int pad = key == 'd' ? 32
-          : key == 'u'     ? 16
-          : key == 'r'     ? 128
-          : key == 'l'     ? 64
-          : key == 'b'     ? 1
-                           : 0;
-      for (int i = 0; i < n; i++) step(key == 'a' && i % 12 < 5 ? 256 : pad, frame, audio, true);
+    byte[] beforeWalk = capture();
+    for (int trial = 0; trial < 2; trial++) {
+      if (!restore(beforeWalk))
+        throw new AssertionError("Field restore");
+      setCheats(trial == 0 ? 1 : 0);
+      for (String s : walk.split(" ")) {
+        int n = Integer.parseInt(s.substring(1));
+        char key = s.charAt(0);
+        int pad = key == 'd' ? 32
+            : key == 'u'     ? 16
+            : key == 'r'     ? 128
+            : key == 'l'     ? 64
+            : key == 'b'     ? 1
+                             : 0;
+        for (int i = 0; i < n; i++) step(key == 'a' && i % 12 < 5 ? 256 : pad, frame, audio, true);
+      }
+      if (trial == 0) {
+        int same = 0;
+        for (int i = 0; i < 26880; i++)
+          if (frame[i] == art[31 * 38400 + i])
+            same++;
+        System.out.println("Quiet grass background match " + same);
+        ImageIO.write(dst, "png", new File(args[1] + ".field.png"));
+        if (same > 1000)
+          throw new AssertionError("Unexpected encounter");
+      }
     }
     ImageIO.write(dst, "png", new File(args[1] + ".route.png"));
     short[] still = frame.clone();
@@ -116,6 +135,23 @@ public class Campaign {
     if (point == null || point.length < 1024)
       throw new AssertionError("Empty state");
     Files.write(Paths.get(args[1] + ".state"), point);
+    int[] foeHP = new int[5];
+    int nTrial = 0;
+    for (int mask : new int[] {0, 4, 128, 2, 0}) {
+      if (!restore(point))
+        throw new AssertionError("Battle restore");
+      setCheats(mask);
+      for (int i = 0; i < 240; i++) step(mask == 2 || i % 12 < 5 ? 256 : 0, frame, audio, false);
+      byte[] after = capture();
+      // mGBA 0.10.5 state, 0x21000 bytes before EWRAM.
+      int mon = 0x21000 + 0x23bfc;
+      foeHP[nTrial++] = after[mon + 0x58 + 40] & 255;
+      if (after[mon + 2] != point[mon + 2] || after[mon + 25] != point[mon + 25])
+        throw new AssertionError("Temporary attributes leaked into state");
+    }
+    if (foeHP[0] != foeHP[4] || foeHP[1] >= foeHP[0] || foeHP[2] != 0 || foeHP[3] >= 17)
+      throw new AssertionError("Cheat effect or reset");
+    System.out.println("Opponent HP " + Arrays.toString(foeHP));
     short[] reference = null;
     for (int speed = 1; speed <= 4; speed++) {
       if (!restore(Files.readAllBytes(Paths.get(args[1] + ".state"))))

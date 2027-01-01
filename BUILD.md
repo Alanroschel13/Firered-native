@@ -38,3 +38,5 @@ java -ea -Djava.awt.headless=true -cp "$out" br.firered.Preview "$FRAME" "$out/p
 ~~~
 
 O ícone fica em res/drawable-nodpi. Os recursos Android são compilados com aapt2. O APK usa o mesmo identificador de aplicativo da 0.4. Para manter os dados locais em uma atualização, use a mesma chave e evite desinstalar a versão anterior.
+
+A suíte de testes inclui tests/cheats.c com as 256 combinações simuladas dos oito interruptores. O replay JNI executa a mesma caminhada com e sem encontros e repete uma batalha da Rota 1 para comparar ataque normal, aumentado, dano extremo, Turbo A e o retorno ao dano normal.

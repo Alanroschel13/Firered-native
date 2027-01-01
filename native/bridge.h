@@ -1,4 +1,5 @@
 #include "scene.h"
+#include "cheats.h"
 static int buttons;
 uint16_t frame565[160*240];
 static int16_t pcm[8192];
@@ -19,16 +20,30 @@ int beginGame(const void* romBuf){
  return retro_load_game(&info);
 }
 int playFrame(int input){
- buttons=input;used=0;
+ buttons=cheatButtons(input);used=0;
  struct GBA* machine=core->board;
  if(!(animFrame%3)){
   biome=enabledScene&&((machine->memory.io[7]>>8)&31)==26?detect((const unsigned char*)machine->video.vram,machine->memory.wram):-1;
   if(biome>=0)paintScene(biome,animFrame);
  }
- animFrame++;retro_run();return biome;
+ CheatFrame changes;
+ changes.count=0;
+ if(cheatMask){
+  bool combat=(cheatMask & ~3u) && ((machine->memory.io[7]>>8)&31)==26 &&
+   detect((const unsigned char*)machine->video.vram,machine->memory.wram)>=0;
+  applyCheats(&changes,(uint8_t*)machine->memory.wram,combat);
+ }
+ animFrame++;
+ retro_run();
+ undoCheats(&changes);
+ return biome;
 }
 #if defined(__ANDROID__) || defined(TEST_JNI)
 #include <jni.h>
+JNIEXPORT void JNICALL Java_br_firered_Campaign_setCheats(JNIEnv* e,jclass cls,jint mask){
+ cheatMask=mask&255u;
+ rapidPhase=0;
+}
 JNIEXPORT jbyteArray JNICALL Java_br_firered_Campaign_capture(JNIEnv* e,jclass cls){
  size_t len=retro_serialize_size();
  if(!len||len>8*1024*1024)return NULL;
@@ -48,7 +63,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_restore(JNIEnv* e,jclass cls
  if(!src)return 0;
  bool ok=retro_unserialize(src,len);
  (*e)->ReleaseByteArrayElements(e,data,src,JNI_ABORT);
- if(ok){buttons=used=animFrame=0;biome=-1;}
+ if(ok){rapidPhase=buttons=used=animFrame=0;biome=-1;}
  return ok;
 }
 JNIEXPORT void JNICALL Java_br_firered_Campaign_advance(JNIEnv* e,jclass cls,jint keys,jint extra,jboolean fancy){
