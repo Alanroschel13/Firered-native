@@ -14,6 +14,7 @@ static size_t soundFn(const int16_t* buf,size_t n){
  if(used+2*n<=8192){memcpy(pcm+used,buf,n*4);used+=n*2;}return n;
 }
 int beginGame(const void* romBuf){
+ findTables(romBuf);
  retro_set_environment(envFn);retro_set_video_refresh(videoFn);retro_set_audio_sample_batch(soundFn);
  retro_set_input_poll(pollFn);retro_set_input_state(keyFn);retro_init();
  struct retro_game_info info={.data=romBuf,.size=16777216};
@@ -79,6 +80,14 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_boot(JNIEnv* e,jclass cls,jb
  if(!ok)return 0;
  (*e)->GetShortArrayRegion(e,art,0,63*38400,(jshort*)atlas);
  if(save)(*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
+ return 1;
+}
+// Replaces the Flash contents and restarts the game from the title screen.
+JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_replaceSave(JNIEnv* e,jclass cls,jbyteArray save){
+ if(!core||!save||(*e)->GetArrayLength(e,save)!=131072)return 0;
+ (*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
+ retro_reset();
+ rapidPhase=buttons=used=animFrame=0;biome=-1;
  return 1;
 }
 JNIEXPORT jint JNICALL Java_br_firered_Campaign_step(JNIEnv* e,jclass cls,jint keys,jshortArray video,jshortArray audio,jboolean fancy){

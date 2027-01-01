@@ -1,44 +1,63 @@
 import java.awt.image.BufferedImage;
 import java.io.*;
+import java.util.*;
 import java.util.zip.*;
 import javax.imageio.ImageIO;
 
+/** Confere a arte do pacote e, quando a ROM está nele, se todo mapa tem atlas. */
 public class CheckHD {
   static BufferedImage load(ZipFile apk, String name) throws IOException {
-    try (InputStream in = apk.getInputStream(apk.getEntry("assets/hd/" + name + ".png"))) {
+    ZipEntry entry = apk.getEntry("assets/hd/" + name);
+    if (entry == null) throw new AssertionError("Missing " + name);
+    try (InputStream in = apk.getInputStream(entry)) {
       return ImageIO.read(in);
     }
   }
+  static void size(BufferedImage b, int w, int h, String name) {
+    if (b.getWidth() != w || b.getHeight() != h) throw new AssertionError("Size " + name);
+  }
   public static void main(String[] args) throws Exception {
     try (ZipFile apk = new ZipFile(args[0])) {
-      java.nio.ByteBuffer rom = java.nio.ByteBuffer.allocate(1<<24)
-          .order(java.nio.ByteOrder.LITTLE_ENDIAN);
-      try (DataInputStream in = new DataInputStream(apk.getInputStream(apk.getEntry("assets/game.gba")))) {
-        in.readFully(rom.array());
-      }
-      int general=0, building=0;
-      for (int i=0; i<383; i++) {
-        int layout = rom.getInt(0x360cb4 + 4*i);
-        if (layout == 0 || layout == 0x82e8d5c) continue; // empty entries and Unused1
-        if (layout < 0x82e0000 || layout >= 0x8370000) throw new AssertionError("Map " + i);
-        int set = rom.getInt((layout & 0xffffff)+16);
-        if (set==0x82e6bbc) general++;
-        else if (set==0x82e6cdc) building++;
-        else throw new AssertionError("Tileset " + i);
-      }
-      if (general!=181 || building!=183) throw new AssertionError("Layout table");
-      System.out.println("ROM table: " + general + " general / " + building + " building layouts");
-      BufferedImage materials = load(apk,"materials");
-      if (materials.getWidth()!=1254 || materials.getHeight()!=1254) throw new AssertionError("Materials");
-      BufferedImage map = load(apk, "pallet"), sheet = load(apk, "trainer");
-      if (map.getWidth()!=1374 || map.getHeight()!=1145 ||
-          sheet.getWidth()!=1254 || sheet.getHeight()!=1254) throw new AssertionError("Size");
-      for (int i=0; i<9; i++) {
-        int x=i%3*418, y=i/3*418;
-        if ((sheet.getRGB(x,y)>>>24)>10 || (sheet.getRGB(x+209,y+209)>>>24)<220)
+      size(load(apk, "materials.png"), 512, 512, "materials");
+      size(load(apk, "pallet.jpg"), 1536, 1280, "pallet");
+      size(load(apk, "pallet.png"), 1536, 1280, "pallet mask");
+      BufferedImage sheet = load(apk, "trainer.png");
+      size(sheet, 1254, 1254, "trainer");
+      for (int i = 0; i < 9; i++) {
+        int x = i % 3 * 418, y = i / 3 * 418;
+        if ((sheet.getRGB(x, y) >>> 24) > 10 || (sheet.getRGB(x + 209, y + 209) >>> 24) < 220)
           throw new AssertionError("Pose " + i);
       }
-      System.out.println("HD map and 9 sprite cells OK");
+      Set<String> sets = new TreeSet<>();
+      for (Enumeration<? extends ZipEntry> all = apk.entries(); all.hasMoreElements();) {
+        String name = all.nextElement().getName();
+        if (!name.matches("assets/hd/08.*[.]jpg")) continue;
+        String key = name.substring(10, 18);
+        BufferedImage color = load(apk, key + ".jpg");
+        if (color.getWidth() != 1024 || color.getHeight() % 64 != 0 || color.getHeight() > 2560)
+          throw new AssertionError("Atlas " + key);
+        size(load(apk, key + ".png"), 1024, color.getHeight(), key);
+        sets.add(key);
+      }
+      System.out.println("HD sets " + sets.size());
+      ZipEntry game = apk.getEntry("assets/game.gba");
+      if (game == null) return;
+      java.nio.ByteBuffer rom = java.nio.ByteBuffer.allocate(1 << 24).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+      try (DataInputStream in = new DataInputStream(apk.getInputStream(game))) {
+        in.readFully(rom.array());
+      }
+      int maps = 0;
+      for (int i = 0; i < 383; i++) {
+        int layout = rom.getInt(0x360cb4 + 4 * i);
+        if (layout == 0 || rom.getInt((layout & 0xffffff) + 16) == 0) continue;
+        maps++;
+        for (int k = 16; k <= 20; k += 4) {
+          String key = String.format("%08x", rom.getInt((layout & 0xffffff) + k) - 0x120b8);
+          if (!sets.contains(key)) throw new AssertionError("Map " + i + " without " + key);
+        }
+      }
+      if (maps != 364) throw new AssertionError("Layout table " + maps);
+      System.out.println("Maps covered " + maps);
     }
   }
 }

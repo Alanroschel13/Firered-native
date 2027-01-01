@@ -15,9 +15,12 @@ public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int fieldFrame(java.nio.ByteBuffer buffer);
   static native void fieldArt(int[] data, boolean town);
+  static native int fieldNeeds();
+  static native boolean fieldTiles(int address, int[] data);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
   static native void setCheats(int mask);
+  static native boolean replaceSave(byte[] save);
   static native byte[] capture();
   static native boolean restore(byte[] data);
   static native void advance(int keys, int extra, boolean fancy);
@@ -51,9 +54,85 @@ public class Campaign extends Activity {
     loading.setText("FireRed  •  Carregando…");
     setContentView(loading);
     loading.post(() -> {
-      if (!isFinishing() && !isDestroyed())
+      if (isFinishing() || isDestroyed())
+        return;
+      if (Rom.present(this))
         openGame(loading);
+      else
+        askRom(loading, "Escolha a sua ROM FireRed PT-BR v1.1 (.gba)");
     });
+  }
+  private static final int ROM = 42, IMPORT = 43;
+  private android.widget.TextView romView;
+  // Variante sem ROM: o arquivo é lido no aparelho e fica no espaço privado do app.
+  private void askRom(android.widget.TextView view, String message) {
+    romView = view;
+    view.setText(message + "\n\nToque aqui para selecionar o arquivo.");
+    view.setOnClickListener(v -> pick(ROM));
+  }
+  private void pick(int request) {
+    try {
+      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                 .addCategory(Intent.CATEGORY_OPENABLE)
+                                 .setType("*/*"),
+          request);
+    } catch (android.content.ActivityNotFoundException e) {
+      toast("Seletor de arquivos indisponível.");
+    }
+  }
+  private void receiveRom(android.net.Uri source) {
+    android.widget.TextView view = romView;
+    view.setOnClickListener(null);
+    view.setText("Conferindo a ROM…");
+    new Thread(() -> {
+      boolean ok = false;
+      try {
+        ok = Rom.install(this, source);
+      } catch (IOException | SecurityException e) {
+        android.util.Log.e("FireRed", "ROM", e);
+      }
+      final boolean done = ok;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed())
+          return;
+        if (done)
+          openGame(view);
+        else
+          askRom(view, "Este arquivo não é a FireRed PT-BR v1.1 esperada.");
+      });
+    }).start();
+  }
+  private void receiveSave(android.net.Uri source) {
+    byte[] data = new byte[131072];
+    try (InputStream raw = getContentResolver().openInputStream(source)) {
+      if (raw == null)
+        throw new IOException();
+      new DataInputStream(raw).readFully(data);
+    } catch (IOException | SecurityException e) {
+      toast("Arquivo de save inválido. Esperado: .sav de 128 KiB.");
+      return;
+    }
+    pauseGame();
+    dialog(new AlertDialog.Builder(this)
+               .setTitle("Importar save?")
+               .setMessage("O save atual do app será substituído e o jogo voltará à tela inicial. "
+                   + "Os espaços de estado não mudam.")
+               .setPositiveButton("Importar",
+                   (d, i) -> {
+                     // Guarda o anterior em campanha.anterior.sav.
+                     try (OutputStream out =
+                              new FileOutputStream(new File(getFilesDir(), "campanha.anterior.sav"))) {
+                       out.write(saved);
+                     } catch (IOException e) {
+                       toast("Sem espaço para guardar o save atual. Nada foi alterado.");
+                       return;
+                     }
+                     if (replaceSave(data)) {
+                       persist();
+                       toast("Save importado.");
+                     }
+                   })
+               .setNegativeButton("Cancelar", null));
   }
   private void openGame(android.widget.TextView loading) {
     stick = getPreferences(0).getBoolean("stick", false);
@@ -75,7 +154,7 @@ public class Campaign extends Activity {
       if (!ready) {
         stage = "ROM";
         byte[] rom = new byte[1 << 24];
-        try (DataInputStream in = new DataInputStream(getAssets().open("game.gba"))) {
+        try (DataInputStream in = new DataInputStream(Rom.open(this))) {
           in.readFully(rom);
         }
         stage = "cenários";
@@ -146,6 +225,16 @@ public class Campaign extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (result == RESULT_OK && data != null && data.getData() != null) {
+      if (request == ROM && romView != null && !ready) {
+        receiveRom(data.getData());
+        return;
+      }
+      if (request == IMPORT && ready && pad != null) {
+        receiveSave(data.getData());
+        return;
+      }
+    }
     if (request != EXPORT || result != RESULT_OK || data == null || data.getData() == null
         || !ready)
       return;
@@ -219,7 +308,8 @@ public class Campaign extends Activity {
                .setItems(
                    new String[] {"Continuar", "Cheats  •  " + Integer.bitCount(cheats) + " ativos",
                        "Controles", "Mapa e batalhas • " + (fancy ? "HD" : "GBA"),
-                       "Exportar save (.sav)", "Explorar Pallet HD • prévia", "Sair do jogo"},
+                       "Exportar save (.sav)", "Importar save (.sav)", "Explorar Pallet HD • prévia",
+                       "Sair do jogo"},
                    (d, i) -> {
                      if (i == 1)
                        cheatsMenu();
@@ -232,8 +322,10 @@ public class Campaign extends Activity {
                      if (i == 4)
                        exportSave();
                      if (i == 5)
-                       startActivity(new Intent(this, Main.class));
+                       pick(IMPORT);
                      if (i == 6)
+                       startActivity(new Intent(this, Main.class));
+                     if (i == 7)
                        dialog(new AlertDialog.Builder(this)
                                   .setTitle("Sair da campanha?")
                                   .setMessage("O progresso que você não salvou pode ser perdido.")
@@ -452,22 +544,51 @@ public class Campaign extends Activity {
     final Rect[] poses = new Rect[9];
     int fieldCode = -1;
     Bitmap readField(String asset) throws IOException {
-      try (InputStream in = getAssets().open("hd/" + asset + ".png")) {
-        Bitmap b = BitmapFactory.decodeStream(in);
+      BitmapFactory.Options plain = new BitmapFactory.Options();
+      plain.inScaled = false;
+      try (InputStream in = getAssets().open("hd/" + asset)) {
+        Bitmap b = BitmapFactory.decodeStream(in, null, plain);
         if (b == null) throw new IOException(asset);
         return b;
       }
     }
-    void loadField() throws IOException {
-      for (String name : new String[]{"pallet", "materials"}) {
-        Bitmap b = readField(name);
-        int w = b.getWidth(), h = b.getHeight();
-        int[] colors = new int[w*h];
-        b.getPixels(colors, 0, w, 0, 0, w, h);
-        fieldArt(colors, name.equals("pallet"));
-        b.recycle();
+    int[] readColors(String asset) throws IOException {
+      Bitmap b = readField(asset);
+      int w = b.getWidth(), h = b.getHeight();
+      int[] colors = new int[w * h];
+      b.getPixels(colors, 0, w, 0, 0, w, h);
+      b.recycle();
+      return colors;
+    }
+    // Colour from the .jpg, material number (times 32) from the .png.
+    int[] readTiles(String name) throws IOException {
+      int[] colors = readColors(name + ".jpg"), kinds = readColors(name + ".png");
+      if (colors.length != kinds.length) throw new IOException(name);
+      for (int i = 0; i < colors.length; i++)
+        colors[i] = colors[i] & 0xffffff | (kinds[i] >> 5 & 7) << 24;
+      return colors;
+    }
+    int missing;
+    // Atlases follow the tilesets of the current map. They load once and stay
+    // in a small native cache.
+    boolean loadTiles() {
+      for (int i = 0, need; i < 2 && (need = fieldNeeds()) != 0; i++) {
+        if (need == missing) return false;
+        try {
+          if (!fieldTiles(need, readTiles(String.format(java.util.Locale.ROOT, "%08x", need))))
+            throw new IOException();
+        } catch (IOException | OutOfMemoryError ex) {
+          android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(need), ex);
+          missing = need;
+          return false;
+        }
       }
-      trainer = readField("trainer");
+      return true;
+    }
+    void loadField() throws IOException {
+      fieldArt(readColors("materials.png"), false);
+      fieldArt(readTiles("pallet"), true);
+      trainer = readField("trainer.png");
       int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
       for (int i = 0; i < cells.length; i++) {
         int column = cells[i] % 3, row = cells[i] / 3;
@@ -479,7 +600,7 @@ public class Campaign extends Activity {
       hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
     }
     void present() {
-      fieldCode = fancy && hdScreen != null ? fieldFrame(fieldBuffer) : -1;
+      fieldCode = fancy && hdScreen != null && loadTiles() ? fieldFrame(fieldBuffer) : -1;
       if (fieldCode >= 0) {
         fieldBuffer.rewind();
         hdScreen.copyPixelsFromBuffer(fieldBuffer);

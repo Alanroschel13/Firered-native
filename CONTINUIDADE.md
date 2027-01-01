@@ -1,6 +1,28 @@
 # Continuidade do FireRed PT-BR HD
 
-## Versão 0.10 — camada de mapa na campanha principal
+## Versão 0.11 — todos os mapas na referência 3D
+
+A direção visual é [docs/referencia-hd.jpg](docs/referencia-hd.jpg). Ela substitui o conceito da 0.9 e a camada genérica da 0.10.
+
+### Produção da arte
+
+1. `tools/reference.py` lê a referência e grava em `hd/` os materiais contínuos de 256 × 256, os recortes em `hd/sprites` e a pintura de Pallet encaixada na grade de 24 × 20 blocos.
+2. `tools/gba.py` lê da ROM a tabela de mapas, os conjuntos de blocos, paletas e atributos. Os formatos vêm do [pret/pokefirered](https://github.com/pret/pokefirered). Aceita a FireRed 1.1 original e a tradução, cujas tabelas ficam 0x120b8 bytes adiante.
+3. `tools/paint.py` define as regras: troca de cores da ROM pelas da referência, material de cada pixel, bordas de terra e grama, árvores, flores, placas e barrancos.
+4. `tools/tiles.py` pinta os 10.167 blocos. Cada um é ampliado 4× pelo Real-ESRGAN junto com a vizinhança mais comum nos mapas. O resultado em `build/hd` tem dois arquivos por conjunto, cor e material, e fica fora do Git por derivar da ROM.
+
+### Composição no jogo
+
+`native/field.h` procura cada bloco visível pelas 12 entradas que o jogo grava nas três camadas, sem depender do mapa. Campaign.loadTiles carrega os atlas do mapa atual e o núcleo guarda até sete conjuntos. O compositor soma o detalhe do material, anima a água, recorta a borda do mato alto, projeta sombras dos objetos e repete os escurecimentos da paleta. Personagens, textos e efeitos continuam vindos da ROM, suavizados por Scale2x. Red mantém o atlas próprio.
+
+### Limites
+
+- A geometria não é 3D em tempo real. A câmera, as colisões e as proporções continuam as do jogo.
+- Prédios e móveis preservam o desenho original ampliado. Os modelos da referência só existem para Pallet.
+- NPCs não têm arte própria. Portas em animação e efeitos com transparência podem mostrar blocos originais.
+- Conferir em aparelho o tempo de quadro, a troca de conjuntos ao mudar de mapa e as cores.
+
+## Histórico da 0.10 — camada de mapa na campanha principal
 
 **Menu → Mapa e batalhas** alterna entre HD e GBA. A opção aproveita a preferência de cenários anterior. Quem já tinha desativado os cenários precisa reativá-los. A exploração independente da 0.9 continua disponível.
 

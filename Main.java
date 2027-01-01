@@ -14,7 +14,7 @@ public class Main extends Activity {
   Game game;
   public void onCreate(Bundle b) {
     super.onCreate(b);
-    try (DataInputStream in = new DataInputStream(getAssets().open("game.gba"))) {
+    try (DataInputStream in = new DataInputStream(Rom.open(this))) {
       byte[] bytes = new byte[16777216];
       in.readFully(bytes);
       load(bytes);
@@ -40,11 +40,10 @@ public class Main extends Activity {
     final RectF area = new RectF();
     Bitmap trainer;
     final Rect[] poses = new Rect[9];
-    final Rect pathTile = new Rect(621, 340, 701, 440);
     Bitmap town;
     boolean hd;
     Bitmap readArt(String name) throws IOException {
-      try (InputStream in = getAssets().open("hd/" + name + ".png")) {
+      try (InputStream in = getAssets().open("hd/" + name)) {
         Bitmap asset = BitmapFactory.decodeStream(in);
         if (asset == null) throw new IOException(name);
         return asset;
@@ -52,7 +51,7 @@ public class Main extends Activity {
     }
     void loadTown() {
       try {
-        trainer = readArt("trainer");
+        trainer = readArt("trainer.png");
         int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
         for (int i = 0; i < cells.length; i++) {
           int column = cells[i] % 3, row = cells[i] / 3;
@@ -60,7 +59,7 @@ public class Main extends Activity {
           int bottom = 346 + row * 418 + (column == 0 ? 0 : 8);
           poses[i] = new Rect(center - 120, bottom - 306, center + 120, bottom + 8);
         }
-        town = readArt("pallet");
+        town = readArt("pallet.jpg");
         hd = getPreferences(0).getBoolean("hd", true);
       } catch (IOException missing) {
         hd = false;
@@ -72,9 +71,6 @@ public class Main extends Activity {
       c.translate(-Math.max(0, Math.min(144, px - 112)), -Math.max(0, Math.min(160, py - 72)));
       area.set(0, 0, 384, 320);
       c.drawBitmap(town, null, area, detail);
-      // Cover the concept's stationary trainer with the adjacent mint path.
-      area.set(621 * 384f / 1374, 450 * 320f / 1145, 701 * 384f / 1374, 550 * 320f / 1145);
-      c.drawBitmap(town, pathTile, area, detail);
       double phase = SystemClock.uptimeMillis() % 6000 * Math.PI / 3000;
       detail.setStrokeWidth(.54f);
       detail.setStrokeCap(Paint.Cap.ROUND);
@@ -83,15 +79,6 @@ public class Main extends Activity {
         float u = 116 + i * 17 % 50 + 2 * (float)Math.sin(phase + i);
         float v = 275 + i * 11 % 44 + (float)Math.cos(phase * 2 + i);
         c.drawLine(u, v, u + 3 + i % 5, v, detail);
-      }
-      for (int i = 0; i < 80; i++) {
-        float u = 50 + i * 71 % 255, v = 274 + i * 29 % 46;
-        if (u > 108 && u < 180) continue;
-        float sway = (float)Math.sin(phase * 2 + u * .13 + v) * .75f;
-        detail.setColor(0xb2379347);
-        c.drawLine(u, v, u - .8f + sway, v - 2.3f, detail);
-        detail.setColor(0xd5daff71);
-        c.drawLine(u, v, u + .9f + sway, v - 3, detail);
       }
       c.translate(px + 8, py + 13);
       detail.setColor(0x55302431);

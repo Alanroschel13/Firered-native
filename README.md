@@ -2,6 +2,15 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.11
+
+Todos os mapas usam a [referência visual aprovada](docs/referencia-hd.jpg), em estilo de maquete 3D vista de cima. Com **Menu → Mapa e batalhas → HD** ligado, os 364 mapas da ROM são desenhados com 64 × 64 pixels por bloco. Terra, grama, água, mato alto, árvores, flores e placas vêm da referência. Pallet usa a própria imagem. Prédios, móveis, cavernas e interiores foram redesenhados a partir da ROM com a mesma paleta, contornos suaves e sombras projetadas.
+
+- A variante sem ROM (**FireRed HD**) instala ao lado da versão anterior e pede o arquivo `.gba` na primeira abertura.
+- **Menu → Importar save (.sav)** recebe o arquivo criado por **Exportar save** em outra instalação.
+
+Veja [como a arte é produzida e os limites](CONTINUIDADE.md).
+
 ## Versão 0.10
 
 **Menu → Mapa e batalhas → HD** ativa a camada gráfica durante a campanha. Pallet usa o desenho aprovado. Os demais mapas recebem materiais compartilhados e mantêm detalhes da ROM. Veja a [cobertura e os limites da versão](CONTINUIDADE.md).
