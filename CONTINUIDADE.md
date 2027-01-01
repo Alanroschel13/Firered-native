@@ -1,5 +1,23 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.17 — cabelos dos NPCs
+
+A referência visual é a [pasta de sprites de mapa do FireRed](https://github.com/pret/pokefirered/tree/ce6406d8c2eaf46d543c8a2606de0c3cb1951982/graphics/object_events/pics/people). Compare os três primeiros quadros de cada arquivo com a frente, as costas e o perfil do personagem HD. As formas são adaptações desenhadas para as proporções da folha HD.
+
+| Folha HD | Referência GBA | Ajuste |
+|---|---|---|
+| Rocker | rocker.png | Topete loiro lateral, sem faixa nem óculos |
+| CooltrainerM | cooltrainer_m.png | Franja roxa repartida |
+| Scientist | scientist.png | Risca e volume lateral |
+| PokeManiac | poke_maniac.png | Corte arredondado com abertura sobre os óculos |
+| Bill | bill.png | Mechas largas nas laterais |
+| WorkerM | worker_m.png | Ondas curtas e testa visível |
+| Lance | lance.png | Mechas vermelhas curtas no topo |
+| UnusedMan | unused_man.png | Pontas concentradas no alto |
+| RSBrendan | rs_brendan.png | Gorro branco sobre o cabelo escuro |
+
+Para reproduzir as nove folhas, execute `python3 tools/people.py Rocker CooltrainerM Scientist PokeManiac Bill WorkerM Lance UnusedMan RSBrendan` e depois `python3 tests/NpcSheets.py`. Em `tools/cast.py`, os campos `cut` e `fringe` escolhem os contornos em `tools/npc.py`. As folhas especiais de Blue, Carvalho e dos líderes continuam independentes.
+
 ## Versão 0.16 — mapa e NPCs
 
 Base de trabalho em `6435efd`. O compositor guarda até 4 MiB de terreno em coordenadas do mundo. A troca de um bloco invalida os vizinhos por causa das sombras e das bordas da grama. Mudanças de mapa ou atlas invalidam o conjunto. Personagens, água e efeitos continuam separados. O Android prepara os atlas em segundo plano e escreve o resultado diretamente no bitmap. O limite de recuperação de quadros diminuiu para evitar sequências longas após uma pausa.

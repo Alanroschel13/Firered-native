@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.17
+
+Nove folhas de personagens receberam novos cortes de cabelo com base nos sprites de mapa de FireRed. A [tabela de referências](CONTINUIDADE.md) indica o original de cada desenho.
+
 ## Versão 0.16
 
 - O mapa HD reaproveita o terreno já desenhado durante a caminhada. Água, clima e personagens continuam animados. A preparação das texturas de cada região roda em segundo plano.

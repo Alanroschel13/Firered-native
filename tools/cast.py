@@ -22,7 +22,7 @@ CAST = dict(
              zip=W, belt=(50, 48, 52), cuff=(46, 44, 48), pants=(88, 136, 192), hem=(160, 184, 216), shoe=(200, 62, 54), sole=W, pack=(240, 190, 66)),
     Green=c(girl, hair='long', hair_color=(140, 88, 52), hat=('cap', W, RED, None, RED), top=(96, 190, 224), bare=True, skirt=RED, skirt_len=2.2,
             shoe=(222, 62, 58), sole=W, bag=YEL),
-    RSBrendan=dict(hair='spiky', hair_color=(92, 92, 104), hat=('band', W), top=RED, sleeve=RED, pants=K, bare=True, shoe=YEL, pack=GREEN),
+    RSBrendan=dict(hair='short', cut='round', fringe='neat', hair_color=(92, 92, 104), hat=('brendan', W), top=RED, sleeve=RED, pants=K, bare=True, shoe=YEL, pack=GREEN),
     RSMay=c(girl, hair='pigtails', hair_color=(150, 96, 60), hat=('bandana', RED), top=RED, bare=True, skirt=W, skirt_len=1.6, pants=K, shoe=YEL, bag=YEL),
     LittleBoy=c(kid, hair='neat', hair_color=(150, 116, 66), top=(120, 176, 226), bare=True, pants=(150, 128, 84), shorts=True, shoe=RED),
     LittleGirl=c(kid, girl, hair='pigtails', hair_color=(232, 122, 142), tie_color=YEL, top=W, bare=True, skirt=(96, 150, 226), shoe=RED),
@@ -34,17 +34,17 @@ CAST = dict(
     Woman1=c(girl, hair='buns', hair_color=(92, 84, 48), tie_color=GREEN, top=PINK, skirt=PINK, bare=True, shoe=(206, 84, 120)),
     CrushGirl=c(girl, hair='ponytail', hair_color=(128, 86, 58), top=W, bare=True, belt=K, skirt=None, barelegs=False, pants=(236, 120, 110), glove=RED, shoe=W),
     Man=dict(hair='neat', hair_color=(112, 88, 54), top=(224, 96, 74), sleeve=(224, 96, 74), inner=W, pants=(92, 92, 112)),
-    Rocker=dict(hair='spiky', hair_color=(250, 190, 60), hat=('band', RED), top=(250, 222, 130), bare=True, sleeve=ORANGE, pants=(160, 96, 52), shades=True),
+    Rocker=dict(hair='short', cut='quiff', fringe='neat', hair_color=(250, 190, 60), top=(250, 222, 130), bare=True, sleeve=ORANGE, pants=(160, 96, 52)),
     FatMan=dict(hair='short', hair_color=(146, 108, 62), top=W, bare=True, belly=1.3, wide=1.18, pants=(196, 92, 66), shoe=BROWN),
     Woman2=c(girl, hair='long', hair_color=(146, 114, 70), top=(232, 96, 82), skirt=(232, 96, 82), skirt_len=3.0, belt=W, shoe=RED),
     Woman3=c(girl, hair='bob', hair_color=(108, 90, 58), top=W, skirt=(228, 84, 76), bow=(228, 84, 76), shoe=RED),
     Beauty=c(girl, hair='wavy', hair_color=(250, 196, 62), top=(142, 120, 220), bare=True, skirt=ORANGE, skirt_len=2.4, earring=YEL, shoe=PURPLE),
     BaldingMan=dict(hair='balding', hair_color=(110, 88, 60), top=W, bare=True, tie=(90, 110, 170), pants=(110, 100, 100), belly=.5),
     WorkerF=c(girl, hair='short', hair_color=(214, 156, 60), top=(112, 186, 74), apron=W, skirt=(84, 150, 66), shoe=BROWN),
-    WorkerM=dict(hair='short', hair_color=(196, 142, 56), top=(222, 178, 82), inner=W, pants=(140, 104, 66), shoe=BROWN),
-    CooltrainerM=dict(hair='spiky', hair_color=(118, 96, 214), top=(232, 96, 60), sleeve=K, pants=K, glove=K, belt=YEL),
+    WorkerM=dict(hair='short', cut='waves', fringe='part', hair_color=(196, 142, 56), top=(222, 178, 82), inner=W, pants=(140, 104, 66), shoe=BROWN),
+    CooltrainerM=dict(hair='short', cut='waves', fringe='drape', hair_color=(118, 96, 214), top=(232, 96, 60), sleeve=K, pants=K, glove=K, belt=YEL),
     CooltrainerF=c(girl, hair='ponytail', hair_color=(118, 96, 214), top=(232, 96, 60), sleeve=K, skirt=None, barelegs=False, pants=K, glove=K, belt=YEL),
-    PokeManiac=dict(hair='messy', hair_color=(58, 56, 72), glasses=K, top=W, coat=W, inner=(92, 130, 200), pants=(96, 96, 116)),
+    PokeManiac=dict(hair='short', cut='round', fringe='drape', hair_color=(58, 56, 72), glasses=K, top=W, coat=W, inner=(92, 130, 200), pants=(96, 96, 116)),
     Channeler=c(girl, hair='long', hair_color=(74, 72, 88), hat=('band', W), top=W, sleeve=W, robe=(220, 70, 62), bow=RED, shoe=K, closed=True),
     Sailor=dict(hair='short', hair_color=BROWN, hat=('sailor', W, (70, 110, 196)), top=W, collar=(70, 110, 196), bare=True, sleeve=W, pants=(236, 238, 246), shoe=K, wide=1.1, skin=(236, 184, 142)),
     Gentleman=dict(hair='short', hair_color=SILVER, hat=('round', (190, 158, 104), (120, 84, 56), 7.6), mustache=SILVER, top=(190, 158, 104), coat=(190, 158, 104), inner=W, tie=RED, pants=(140, 112, 76), brow=SILVER),
@@ -62,12 +62,12 @@ CAST = dict(
     SwimmerMLand=dict(hair='bald', hat=('swim', W, (70, 120, 210)), top=(246, 200, 162), sleeve=(246, 200, 162), bare=True, pants=(66, 116, 210), shorts=True, shoe=(246, 200, 162)),
     SwimmerFLand=c(girl, hair='short', hair_color=(214, 92, 66), hat=('band', YEL), top=(150, 120, 220), bare=True, sleeve=(250, 205, 168), skirt=None, pants=(150, 120, 220), shorts=True, sock=(250, 205, 168), shoe=(250, 205, 168)),
     BlackBelt=dict(hair='short', hair_color=(120, 106, 72), hat=('band', W), top=W, sleeve=W, belt=K, pants=W, shoe=(246, 200, 162), wide=1.1, angry=True),
-    Scientist=dict(hair='messy', hair_color=(112, 90, 58), glasses=K, top=W, coat=W, inner=(90, 110, 160), pants=(108, 92, 80)),
+    Scientist=dict(hair='short', cut='quiff', fringe='part', hair_color=(112, 90, 58), glasses=K, top=W, coat=W, inner=(90, 110, 160), pants=(108, 92, 80)),
     Captain=dict(hair='short', hair_color=SILVER, hat=('police', W, K, YEL), mustache=SILVER, top=W, belt=YEL, collar=NAVY, pants=W, shoe=K, cuff=YEL, brow=SILVER),
     Fisher=dict(hair='short', hair_color=BROWN, hat=('cap', (232, 96, 72), W, W, None), top=(176, 128, 76), inner=(240, 224, 190), pants=(120, 110, 76), belly=.6, mustache=BROWN),
     TeachyTVHost=dict(hair='neat', hair_color=(66, 66, 84), glasses=K, top=W, tie=BLUE, pants=(80, 84, 110)),
     UnusedWoman=c(girl, hair='short', hair_color=(206, 78, 60), hat=('bandana', RED), top=(140, 120, 220), skirt=YEL),
-    UnusedMan=dict(hair='spiky', hair_color=(250, 190, 60), top=YEL, pants=ORANGE),
+    UnusedMan=dict(hair='short', cut='crest', fringe='wave', hair_color=(250, 190, 60), top=YEL, pants=ORANGE),
     TuberF=c(girl, kid, hair='buns', hair_color=(190, 146, 84), top=RED, sleeve=(250, 205, 168), bare=True, skirt=None, pants=RED, shorts=True, tube=(236, 92, 80)),
     TuberMLand=c(kid, hair='short', hair_color=(146, 104, 56), top=(250, 205, 168), bare=True, pants=(140, 120, 220), shorts=True, tube=(150, 130, 232)),
     TuberMWater=c(kid, hair='short', hair_color=(146, 104, 56), top=(250, 205, 168), bare=True, pants=(140, 120, 220), shorts=True, tube=(150, 130, 232), swim=True),
@@ -80,7 +80,7 @@ CAST = dict(
     UnusedMaleReceptionist=dict(hair='neat', hair_color=(104, 84, 60), top=W, tie=RED, pants=(92, 92, 116)),
     ProfOak=dict(hair='spiky', hair_color=(190, 160, 104), top=(198, 76, 66), coat=W, sleeve=W, inner=(198, 76, 66), pants=(150, 120, 80), shoe=BROWN, brow=(140, 112, 70)),
     Blue=dict(hair='spiky', hair_color=(196, 136, 60), top=(54, 50, 62), sleeve=(54, 50, 62), pants=(120, 84, 150), belt=YEL, shoe=(90, 60, 50), eyes=(64, 44, 30)),
-    Bill=dict(hair='messy', hair_color=(168, 120, 56), top=(146, 120, 216), inner=W, pants=(220, 176, 86), shoe=BROWN),
+    Bill=dict(hair='short', cut='bill', fringe='wave', hair_color=(168, 120, 56), top=(146, 120, 216), inner=W, pants=(220, 176, 86), shoe=BROWN),
     Daisy=c(girl, hair='long', hair_color=(190, 146, 56), hat=('bow', GREEN), top=(124, 196, 84), skirt=(124, 196, 84), skirt_len=3.4, collar=W, shoe=GREEN),
     Mom=c(girl, hair='bun', hair_color=(88, 72, 140), top=(240, 104, 76), apron=W, skirt=(92, 88, 170), skirt_len=3.4, shoe=RED),
     MrFuji=c(elder, hair='bald', mustache=SILVER, top=(196, 164, 110), coat=(196, 164, 110), inner=W, pants=(140, 120, 90)),
@@ -103,7 +103,7 @@ CAST = dict(
     Lorelei=c(girl, hair='ponytail', hair_color=(222, 86, 56), tie_color=K, glasses=K, top=(120, 116, 140), sleeve=(250, 205, 168), bare=True, skirt=(92, 84, 124), skirt_len=3.4, shoe=K),
     Bruno=dict(hair='ponytail', hair_color=(92, 76, 56), skin=(222, 166, 120), top=(222, 166, 120), sleeve=(222, 166, 120), bare=True, pants=(176, 176, 190), belt=K, shoe=(222, 166, 120), wide=1.2, scale=1.06, angry=True),
     Agatha=c(elder, hair='bun', hair_color=(180, 180, 196), top=(190, 72, 96), skirt=(190, 72, 96), skirt_len=4.4, apron=W, shoe=K, angry=True),
-    Lance=dict(hair='spiky', hair_color=(232, 88, 56), top=(70, 76, 122), sleeve=(70, 76, 122), pants=(70, 76, 122), cape=(160, 44, 60), belt=YEL, shoe=K, angry=True),
+    Lance=dict(hair='short', cut='crest', fringe='neat', hair_color=(232, 88, 56), top=(70, 76, 122), sleeve=(70, 76, 122), pants=(70, 76, 122), cape=(160, 44, 60), belt=YEL, shoe=K, angry=True),
 )
 
 # Personal details for the field sprites. Leave the dedicated reference sheets alone.
@@ -119,5 +119,5 @@ CAST['Boy'].update(stripe=(206,237,147), shorts=True, sock=W, shoe=NAVY)
 CAST['LittleGirl'].update(bow=PINK)
 CAST['LittleBoy'].update(stripe=W)
 CAST['BaldingMan'].update(glasses=(94,77,62))
-CAST['WorkerM'].update(cuff=BROWN, hair='messy')
+CAST['WorkerM'].update(cuff=BROWN)
 CAST['Beauty'].update(belt=PURPLE)
