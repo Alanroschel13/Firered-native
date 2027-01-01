@@ -9,7 +9,7 @@ tmp=$(mktemp -d)
 mkdir -p "$tmp"/{assets,classes,lib/arm64-v8a}
 echo "51ab6d001412cdc3d6da16fb824ab8084123b1dd  $1" | sha1sum -c -
 cp "$1" "$tmp/assets/game.gba"
-cp scenes.png places.png gyms.png LICENSE-mGBA "$tmp/assets/"
+cp scenes.png places.png gyms.png league.png journey.png routes.png LICENSE-mGBA "$tmp/assets/"
 cp /tmp/arm/libmgba_libretro.so "$tmp/lib/arm64-v8a/"
 cd "$tmp"
 java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java" "$root/Campaign.java"
@@ -21,5 +21,7 @@ zipalign -f 4 base.apk aligned.apk
 if [ -n "${SIGN_KEY:-}" ]; then cp "$SIGN_KEY" test.jks; else
 keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -keyalg RSA -validity 3650 -dname CN=Debug
 fi
-apksigner sign --ks test.jks --ks-pass pass:android --out "$root/FireRed.apk" aligned.apk
-apksigner verify --verbose "$root/FireRed.apk"
+apksigner sign --ks test.jks --ks-pass pass:android --out signed.apk aligned.apk
+apksigner verify --verbose signed.apk
+cp signed.apk "$root/.FireRed.new.apk"
+mv "$root/.FireRed.new.apk" "$root/FireRed.apk"

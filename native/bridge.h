@@ -27,7 +27,7 @@ int playFrame(int input){
  }
  animFrame++;retro_run();return biome;
 }
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(TEST_JNI)
 #include <jni.h>
 JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_boot(JNIEnv* e,jclass cls,jbyteArray bytes,jshortArray art,jbyteArray save){
  jbyte* src=(*e)->GetByteArrayElements(e,bytes,NULL);
@@ -35,7 +35,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_boot(JNIEnv* e,jclass cls,jb
  int ok=beginGame(src);
  (*e)->ReleaseByteArrayElements(e,bytes,src,JNI_ABORT);
  if(!ok)return 0;
- (*e)->GetShortArrayRegion(e,art,0,15*38400,(jshort*)atlas);
+ (*e)->GetShortArrayRegion(e,art,0,39*38400,(jshort*)atlas);
  if(save)(*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
  return 1;
 }

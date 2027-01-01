@@ -12,30 +12,41 @@ index 4cad4b8..34ef3de 100644
  	if(MSVC)
  		install(TARGETS ${BINARY_NAME}_libretro RUNTIME DESTINATION ${LIBRETRO_LIBDIR} COMPONENT ${BINARY_NAME}_libretro)
 diff --git a/src/gba/renderers/software-mode0.c b/src/gba/renderers/software-mode0.c
-index 2090323..26af5e6 100644
+index 2090323..422a00b 100644
 --- a/src/gba/renderers/software-mode0.c
 +++ b/src/gba/renderers/software-mode0.c
-@@ -495,6 +495,11 @@
+@@ -495,6 +495,22 @@
  	}
  
  void GBAVideoSoftwareRendererDrawBackgroundMode0(struct GBAVideoSoftwareRenderer* renderer, struct GBAVideoSoftwareBackground* background, int y) {
-+    extern int biome; extern uint16_t surface[160][240];
-+    if(biome>=0 && background==&renderer->bg[3] && background->screenBase==0xd000 && background->charBase==0x8000){
-+        for(int x=renderer->start;x<renderer->end;x++){uint32_t cur=renderer->row[x];if(IS_WRITABLE(cur))_compositeBlendNoObjwin(renderer,renderer->row+x,surface[y][x]|background->flags,cur);}
-+        return;
-+    }
++	extern int biome;
++	extern uint16_t surface[160][240];
++	if (biome >= 0 && background == &renderer->bg[3] &&
++	    background->screenBase == 0xd000 && background->charBase == 0x8000) {
++		for (int x = renderer->start; x < renderer->end; x++) {
++			uint32_t cur = renderer->row[x];
++			if (!IS_WRITABLE(cur)) continue;
++			color_t rgb = surface[y][x];
++			if (background->variant) {
++				rgb = renderer->blendEffect == BLEND_BRIGHTEN
++					? _brighten(rgb, renderer->bldy) : _darken(rgb, renderer->bldy);
++			}
++			_compositeBlendNoObjwin(renderer, renderer->row + x, rgb | background->flags, cur);
++		}
++		return;
++	}
  	int inX = (renderer->start + background->x - background->offsetX) & 0x1FF;
  	int length = renderer->end - renderer->start;
  	if (background->mosaic) {
 diff --git a/src/gba/renderers/video-software.c b/src/gba/renderers/video-software.c
-index ef82fec..64cc392 100644
+index ef82fec..16fc470 100644
 --- a/src/gba/renderers/video-software.c
 +++ b/src/gba/renderers/video-software.c
 @@ -514,6 +514,7 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
  		softwareRenderer->nextY = y + 1;
  	}
  
-+    extern int biome;
++	extern int biome;
  	bool dirty = softwareRenderer->scanlineDirty[y >> 5] & (1U << (y & 0x1F));
  	if (memcmp(softwareRenderer->nextIo, softwareRenderer->cache[y].io, sizeof(softwareRenderer->nextIo))) {
  		memcpy(softwareRenderer->cache[y].io, softwareRenderer->nextIo, sizeof(softwareRenderer->nextIo));
@@ -48,6 +59,19 @@ index ef82fec..64cc392 100644
  		if (GBARegisterDISPCNTGetMode(softwareRenderer->dispcnt) != 0) {
  			if (softwareRenderer->bg[2].enabled == ENABLED_MAX) {
  				softwareRenderer->bg[2].sx += softwareRenderer->bg[2].dmx;
+@@ -547,7 +548,11 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+ 		return;
+ 	}
+ 
+-	CLEAN_SCANLINE(softwareRenderer, y);
++	if (biome >= 0) {
++		DIRTY_SCANLINE(softwareRenderer, y);
++	} else {
++		CLEAN_SCANLINE(softwareRenderer, y);
++	}
+ 
+ 	color_t* row = &softwareRenderer->outputBuffer[softwareRenderer->outputBufferStride * y];
+ 	if (GBARegisterDISPCNTIsForcedBlank(softwareRenderer->dispcnt)) {
 diff --git a/src/platform/libretro/libretro.c b/src/platform/libretro/libretro.c
 index db7f003..b7c5e2e 100644
 --- a/src/platform/libretro/libretro.c

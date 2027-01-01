@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+D=${TOOLS_DIR:-/tmp/build}
+temp=$(mktemp -d)
+mkdir -p /tmp/jnicheck/include
+cp "$D/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/jni.h" /tmp/jnicheck/include/
+cp native/*.h /tmp/mgba/src/platform/libretro/
+bash core.sh jnicheck "-DCMAKE_C_FLAGS=-DTEST_JNI -I/tmp/jnicheck/include"
+java -jar "$D/ecj.jar" -8 -proc:none -d "$temp" tests/Campaign.java
+java -Xcheck:jni -Djava.awt.headless=true -Djava.library.path=/tmp/jnicheck -cp "$temp" br.firered.Campaign "$1" "$temp/frame.png"
+echo "$temp/frame.png"

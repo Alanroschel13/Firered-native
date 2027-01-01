@@ -24,3 +24,5 @@ bash test.sh "/caminho/jogo.gba" /tmp/fire
 ~~~
 
 O replay começa com Flash limpa e deve terminar com scene=14 layout=82e7790. Ao editar os cabeçalhos, repita a cópia e recompile os núcleos.
+
+A suíte também testa gravação e restauração em processos separados. Para testar o caminho JNI no Linux, execute `bash jni-test.sh "/caminho/jogo.gba"` após preparar o código do mGBA conforme as instruções acima. O teste usa o JDK local, o cabeçalho JNI do NDK e um leitor das artes em Java AWT. A saída indica o caminho dos quadros salvos. A atividade Android e o seletor de arquivos requerem validação separada.
