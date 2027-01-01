@@ -1,5 +1,9 @@
 # Continuidade do FireRed PT-BR HD
 
+## Revisão artística após a 0.8
+
+O estilo 3D da prévia foi rejeitado. A prioridade é reconhecer FireRed à primeira vista. Preservar câmera, silhueta do treinador, caminhos verde-menta, árvores em camadas e proporções do mapa. Refinar detalhes com contornos nítidos e sombras curtas. [Conceito de Pallet em avaliação](docs/pallet-conceito.png). A imagem inclui o treinador e serve apenas de referência. Validar a direção antes de produzir camadas separadas ou seguir o plano técnico anterior.
+
 ## Proposta
 
 Reconstruir Kanto em 2,5D com personagens volumétricos, materiais nítidos, câmera levemente inclinada e animação ambiental. A arte deve ser produzida em alta resolução desde a origem. A campanha continua usando a ROM PT-BR v1.1 e o núcleo mGBA para preservar as regras, os saves, a tradução e os cheats. O objetivo de longo prazo é renderizar em OpenGL ES 3 com meta de 1080p e 60 quadros por segundo em aparelhos compatíveis. Esses números ainda precisam de medição.
