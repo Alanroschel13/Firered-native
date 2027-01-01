@@ -1,6 +1,15 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.14 — NPCs sobre a folha do principal
+
+- `tools/npc.py` monta cada NPC com os braços, as pernas, o rosto e o boné da folha, recoloridos sem perder a sombra. Cabelo, chapéus e roupas são desenhados por curvas, com o mesmo contorno. As coordenadas são as da folha.
+- As poses especiais (bicicleta, pesca, surfe, itens, sentado, deitado) saem do mesmo boneco, inclusive as do principal.
+- `tools/cast.py` continua sendo a lista de cores e peças. `tools/people.py` gera tudo em cerca de um minuto e meio, sem Blender.
+- `tools/doll.py` ficou só com as formas básicas usadas pelos móveis. `tools/ink.py` saiu.
+
 ## Versão 0.13 — personagens na folha de referência
+
+O corpo 3D dos NPCs descrito aqui foi substituído na 0.14.
 
 A direção dos personagens é [docs/referencia-personagem.jpg](docs/referencia-personagem.jpg). Ela substitui a cabeça arredondada da 0.12.
 
