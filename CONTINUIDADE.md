@@ -1,5 +1,11 @@
 # Continuidade do FireRed PT-BR HD
 
+## Pinturas por mapa após a 0.18
+
+O exportador de cenários gera 357 referências completas. Dos 364 layouts testados, seis são sobras sem uso (4, 14, 46, 52, 53 e 54) e o 78 já possui a pintura de Pallet. O pacote inicial repete quatro exemplos dos pacotes 01 e 02. Os arquivos de referência não incluem sprites dinâmicos, controles ou HUD. O material de entrada e o prompt estão descritos em BUILD.md e tools/map-prompt.txt.
+
+Começar por Cerulean (081, 48 × 40 blocos). Verificar no retorno do artista se o quadro está completo, alinhar o resultado por soleiras, pontes, margens e saídas, comparar as áreas transitáveis e corrigir desvios locais. A pintura deve ser usada somente como fundo. Manter a lógica da ROM, as máscaras de água e grama alta, as portas em movimento, os objetos e as mudanças de estado. O núcleo ainda usa a pintura exclusiva apenas no layout 78. Para integrar as novas pinturas será preciso generalizar a localização da câmera, carregar trechos visíveis por layout, preservar o atlas de reserva e testar rolagem, conexões e transições no aparelho. O exportador não altera o APK.
+
 ## Versão 0.18 — materiais de Pallet no mapa
 
 O empacotador aplica `tools/Materials.java` aos 62 atlas durante o build. As amostras vêm da pintura `hd/pallet.jpg`. Os arquivos em `build/hd` continuam sendo a base limpa. Evite usar atlas extraídos do APK como entrada de outro build porque os efeitos seriam aplicados novamente.

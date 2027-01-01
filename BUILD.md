@@ -16,6 +16,17 @@ java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Maps /tmp/game.gba
 
 Sem o terceiro argumento, Maps testa os mesmos enquadramentos e dispensa gravar as 364 capturas. Use um diretório vazio como terceiro argumento para inspecioná-las.
 
+## Exportação para pintura de cenários
+
+A partir dos atlas finais da seção anterior, use a árvore de pret/pokefirered na revisão ce6406d8c2eaf46d543c8a2606de0c3cb1951982 para os nomes e eventos. Defina PRET com o caminho local. Mantenha o destino privado e fora do repositório. Requer Python 3.9+, NumPy e Pillow no host.
+
+```bash
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/MapExport.java tests/{Campaign,Maps}.java
+python3 tools/map-packs.py /tmp/game.gba "$PRET" "$dest" "$dest" /tmp/jnicheck /tmp/mapas-privados
+```
+
+Acrescente `--reuse` para reempacotar as imagens existentes em `renders` sem renderizar novamente. Não reutilize após trocar os atlas ou o núcleo. O índice de cada ZIP registra tamanho e escala. As posições em entradas-pret.csv são centros de blocos em pixels desde o canto superior esquerdo. Layouts compartilhados podem corresponder a vários mapas. Os eventos são referências do pret e podem divergir de ROMs alteradas.
+
 ## Validação da versão 0.16
 
 Reaplique `core.patch` sobre uma cópia limpa do núcleo na revisão indicada abaixo e recompile para ARM64. O Android agora usa `libjnigraphics` para desenhar diretamente no bitmap. O teste de host usa um buffer direto e o mesmo compositor. Com os mapas gerados e o ambiente de compilação configurado, execute
