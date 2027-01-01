@@ -3,10 +3,18 @@
     {0x082e8498, 9}, // CeladonCity_Gym
     {0x082e8b2c, 10}, // FuchsiaCity_Gym
     {0x082e8f50, 8}, // VermilionCity_Gym
+    {0x082e9290, 40}, // CeladonCity_GameCorner
     {0x082e9454, 6}, // PewterCity_Gym
     {0x082e9d6c, 11}, // SaffronCity_Gym
     {0x082ea3f0, 12}, // CinnabarIsland_Gym
     {0x082ea7d4, 13}, // ViridianCity_Gym
+    {0x082ef5e8, 55}, // PalletTown
+    {0x082f050c, 56}, // ViridianCity
+    {0x082f2354, 59}, // CeruleanCity
+    {0x082f365c, 60}, // VermilionCity
+    {0x082f4940, 61}, // CeladonCity
+    {0x082f5864, 57}, // FuchsiaCity
+    {0x082f5c48, 58}, // CinnabarIsland
     {0x082f76f4, 31}, // Route1
     {0x082f8618, 31}, // Route2
     {0x082f935c, 32}, // Route3
@@ -102,14 +110,29 @@
     {0x08331d20, 19}, // PokemonLeague_ChampionsRoom
     {0x083327e8, 36}, // Route21_South
     {0x08333004, 21}, // RocketHideout_Elevator
+    {0x083333ec, 39}, // SaffronCity_Dojo
     {0x08333458, 22}, // SilphCo_Elevator
+    {0x0833383c, 43}, // OneIsland
+    {0x08333fe0, 43}, // TwoIsland
+    {0x08334784, 62}, // ThreeIsland
+    {0x083356a8, 43}, // FourIsland
+    {0x08335a8c, 43}, // FiveIsland
+    {0x08335e70, 43}, // SevenIsland
+    {0x08336434, 43}, // SixIsland
     {0x08337e98, 32}, // OneIsland_KindleRoad
     {0x0833863c, 36}, // OneIsland_TreasureBeach
     {0x08338de0, 33}, // TwoIsland_CapeBrink
     {0x08339d04, 34}, // ThreeIsland_BondBridge
+    {0x0833a4a8, 43}, // ThreeIsland_Port
+    {0x0833c904, 43}, // FiveIsland_ResortGorgeous
+    {0x0833d468, 44}, // FiveIsland_WaterLabyrinth
     {0x0833dc0c, 38}, // FiveIsland_Meadow
+    {0x0833e770, 45}, // FiveIsland_MemorialPillar
+    {0x0833f694, 47}, // SixIsland_OutcastIsland
     {0x083401f8, 31}, // SixIsland_GreenPath
     {0x083414dc, 36}, // SixIsland_WaterPath
+    {0x08342400, 46}, // SixIsland_RuinValley
+    {0x083449a4, 42}, // SevenIsland_TrainerTower
     {0x08345148, 32}, // SevenIsland_SevaultCanyon_Entrance
     {0x0834606c, 32}, // SevenIsland_SevaultCanyon
     {0x08347710, 36}, // SevenIsland_TanobyRuins
@@ -118,7 +141,7 @@
     {0x0834d814, 28}, // SeafoamIslands_B3F_CurrentStopped
     {0x0834df58, 28}, // SeafoamIslands_B4F_CurrentStopped
     {0x0834f788, 29}, // MtEmber_Exterior
-    {0x0834faf0, 29}, // MtEmber_Summit
+    {0x0834faf0, 53}, // MtEmber_Summit
     {0x0834fd30, 29}, // MtEmber_SummitPath_1F
     {0x08350e94, 29}, // MtEmber_SummitPath_2F
     {0x08351004, 29}, // MtEmber_SummitPath_3F
@@ -134,6 +157,17 @@
     {0x083532a4, 28}, // FourIsland_IcefallCave_1F
     {0x08353688, 28}, // FourIsland_IcefallCave_B1F
     {0x08353bc0, 28}, // FourIsland_IcefallCave_Back
+    {0x08353e6c, 41}, // TrainerTower_Lobby
+    {0x083540f4, 41}, // TrainerTower_1F
+    {0x0835437c, 41}, // TrainerTower_2F
+    {0x08354604, 41}, // TrainerTower_3F
+    {0x0835488c, 41}, // TrainerTower_4F
+    {0x08354b14, 41}, // TrainerTower_5F
+    {0x08354d9c, 41}, // TrainerTower_6F
+    {0x08355024, 41}, // TrainerTower_7F
+    {0x083552ac, 41}, // TrainerTower_8F
+    {0x08355510, 41}, // TrainerTower_Roof
+    {0x0835557c, 41}, // TrainerTower_Elevator
     {0x083557ec, 3}, // SixIsland_DottedHole_1F
     {0x08355930, 3}, // SixIsland_DottedHole_B1F
     {0x08355a74, 3}, // SixIsland_DottedHole_B2F
@@ -141,6 +175,8 @@
     {0x08355cfc, 3}, // SixIsland_DottedHole_B4F
     {0x08355f00, 3}, // SixIsland_DottedHole_SapphireRoom
     {0x08357158, 30}, // SixIsland_PatternBush
+    {0x08357320, 49}, // ThreeIsland_DunsparceTunnel
+    {0x083574e8, 49}, // ThreeIsland_DunsparceTunnel_DugOut
     {0x08357600, 3}, // FiveIsland_LostCave_Entrance
     {0x08357718, 3}, // FiveIsland_LostCave_Room1
     {0x08357830, 3}, // FiveIsland_LostCave_Room2
@@ -156,12 +192,51 @@
     {0x08358320, 3}, // FiveIsland_LostCave_Room12
     {0x08358438, 3}, // FiveIsland_LostCave_Room13
     {0x08358550, 3}, // FiveIsland_LostCave_Room14
-    {0x08358884, 3}, // SevenIsland_TanobyRuins_MoneanChamber
-    {0x08358bb8, 3}, // SevenIsland_TanobyRuins_LiptooChamber
-    {0x08358eec, 3}, // SevenIsland_TanobyRuins_WeepthChamber
-    {0x08359220, 3}, // SevenIsland_TanobyRuins_DilfordChamber
-    {0x08359554, 3}, // SevenIsland_TanobyRuins_ScufibChamber
+    {0x08358884, 54}, // SevenIsland_TanobyRuins_MoneanChamber
+    {0x08358bb8, 54}, // SevenIsland_TanobyRuins_LiptooChamber
+    {0x08358eec, 54}, // SevenIsland_TanobyRuins_WeepthChamber
+    {0x08359220, 54}, // SevenIsland_TanobyRuins_DilfordChamber
+    {0x08359554, 54}, // SevenIsland_TanobyRuins_ScufibChamber
+    {0x08359b78, 48}, // SixIsland_AlteringCave
     {0x08359d7c, 32}, // SevenIsland_SevaultCanyon_TanobyKey
-    {0x0835bef0, 3}, // SevenIsland_TanobyRuins_RixyChamber
-    {0x0835c224, 3}, // SevenIsland_TanobyRuins_ViapoisChamber
+    {0x0835a4a8, 50}, // BirthIsland_Exterior
+    {0x0835a864, 48}, // NavelRock_Exterior
+    {0x0835abfc, 48}, // NavelRock_1F
+    {0x0835afd8, 51}, // NavelRock_Summit
+    {0x0835b3c4, 52}, // NavelRock_Base
+    {0x0835b44c, 48}, // NavelRock_SummitPath_2F
+    {0x0835b4d4, 48}, // NavelRock_SummitPath_3F
+    {0x0835b55c, 48}, // NavelRock_SummitPath_4F
+    {0x0835b5e4, 48}, // NavelRock_SummitPath_5F
+    {0x0835b66c, 48}, // NavelRock_BasePath_B1F
+    {0x0835b6f4, 48}, // NavelRock_BasePath_B2F
+    {0x0835b77c, 48}, // NavelRock_BasePath_B3F
+    {0x0835b804, 48}, // NavelRock_BasePath_B4F
+    {0x0835b88c, 48}, // NavelRock_BasePath_B5F
+    {0x0835b914, 48}, // NavelRock_BasePath_B6F
+    {0x0835b99c, 48}, // NavelRock_BasePath_B7F
+    {0x0835ba24, 48}, // NavelRock_BasePath_B8F
+    {0x0835baac, 48}, // NavelRock_BasePath_B9F
+    {0x0835bb34, 48}, // NavelRock_BasePath_B10F
+    {0x0835bbbc, 48}, // NavelRock_BasePath_B11F
+    {0x0835bef0, 54}, // SevenIsland_TanobyRuins_RixyChamber
+    {0x0835c224, 54}, // SevenIsland_TanobyRuins_ViapoisChamber
+    {0x0835c338, 48}, // NavelRock_B1F
+    {0x0835dacc, 48}, // NavelRock_Fork
+    {0x0835dd54, 41}, // TrainerTower_1F_Doubles
+    {0x0835dfdc, 41}, // TrainerTower_2F_Doubles
+    {0x0835e264, 41}, // TrainerTower_3F_Doubles
+    {0x0835e4ec, 41}, // TrainerTower_4F_Doubles
+    {0x0835e774, 41}, // TrainerTower_5F_Doubles
+    {0x0835e9fc, 41}, // TrainerTower_6F_Doubles
+    {0x0835ec84, 41}, // TrainerTower_7F_Doubles
+    {0x0835ef0c, 41}, // TrainerTower_8F_Doubles
+    {0x0835f194, 41}, // TrainerTower_1F_Knockout
+    {0x0835f41c, 41}, // TrainerTower_2F_Knockout
+    {0x0835f6a4, 41}, // TrainerTower_3F_Knockout
+    {0x0835f92c, 41}, // TrainerTower_4F_Knockout
+    {0x0835fbb4, 41}, // TrainerTower_5F_Knockout
+    {0x0835fe3c, 41}, // TrainerTower_6F_Knockout
+    {0x083600c4, 41}, // TrainerTower_7F_Knockout
+    {0x0836034c, 41}, // TrainerTower_8F_Knockout
     {0x08360c98, 28}, // OneIsland_KindleRoad_EmberSpa

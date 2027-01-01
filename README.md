@@ -2,13 +2,17 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
-## Versão 0.4
+## Versão 0.5
+
+Abra o jogo na horizontal. Os dois lados do celular aceitam toque simultâneo. Em **Menu → Controles**, troque a cruz por alavanca virtual, aumente os botões, inverta os lados e ative ou desative a resposta tátil. As preferências ficam salvas.
+
+Na campanha, o botão superior esquerdo alterna entre 1×, 2×, 3× e 4×. A aceleração depende do dispositivo. O áudio volta em 1×. **Salvar** e **Carregar** usam três espaços privados para estados do núcleo, com data e confirmação antes de substituir. Carregar retorna à velocidade normal. Os estados permanecem no armazenamento do app e podem depender da versão do núcleo. Mantenha também o save pelo menu do próprio jogo.
 
 A campanha abre com o núcleo mGBA 0.10.5 compilado para ARM64. O código de jogo da campanha roda sob emulação. O item Menu → Explorar Pallet nativa abre o protótipo independente em C++ da versão 0.2. Voltar retorna à campanha. As duas posições são independentes.
 
-Use START e o menu de salvar do jogo para gravar a campanha. A aplicação persiste a memória Flash de 128 KiB em campanha.sav no armazenamento privado a cada três segundos e ao pausar. Use Menu → Exportar save após concluir SALVAR para guardar um arquivo .sav fora do app. Desinstalar o app apaga os dados locais. A mudança para o segundo plano não cria um ponto de restauração da sessão.
+Use START e o menu de salvar do jogo para gravar a campanha. A aplicação persiste a memória Flash de 128 KiB em campanha.sav no armazenamento privado a cada 180 quadros e ao pausar. Use Menu → Exportar save após concluir SALVAR para guardar um arquivo .sav fora do app. Desinstalar o app apaga os dados locais. A mudança para o segundo plano não cria um ponto de restauração da sessão.
 
-Toque em Cenários para alternar entre o visual do GBA e as ilustrações em perspectiva. O renderizador identifica o mapa pela estrutura em 0x02036E18 e a camada BG3 pela tabela de blocos em VRAM. A substituição mantém sprites e interface. A vegetação é animada por grupos de lâminas com fases distintas e a água por deslocamento horizontal.
+Toque em Menu → Cenários para alternar entre o visual do GBA e as ilustrações em perspectiva. O renderizador identifica o mapa pela estrutura em 0x02036E18 e a camada BG3 pela tabela de blocos em VRAM. A substituição mantém sprites e interface. A vegetação é animada por grupos de lâminas com fases distintas e a água por deslocamento horizontal.
 
 | Arquivo | Locais |
 | --- | --- |
@@ -17,21 +21,26 @@ Toque em Cenários para alternar entre o visual do GBA e as ilustrações em per
 | league.png | Salas da Elite dos Quatro e do Campeão, Torre Pokémon, esconderijo Rocket e Silph Co. |
 | journey.png | Convés e interior do navio, Zona Safari, usina, mansão, caverna de gelo, Monte Lua e Floresta das Frutas |
 | routes.png | Oito paisagens de rotas, incluindo píer, ciclovia e caminho para a Liga |
+| islands.png | Dojô, Cassino, Torre de Treinadores e paisagens das ilhas |
+| summits.png | Cavernas, rochedos, vulcão e ruínas |
+| harbors.png | Sete vistas da água nas cidades e uma vila insular |
 | scenes.png | Fundos por terreno para rotas, mar, cavernas, areia e interiores |
 
 As ilustrações são 2D. O enquadramento reserva o primeiro plano ao jogador e a faixa superior ao adversário. O ponto de vista é fixo por local. Os demais locais compartilham fundos por terreno. Transições, escurecimentos e alguns ataques podem diferir do visual original.
 
 ## Testes e limites
 
-Há 167 identificadores de mapas em [native/locations.h](native/locations.h). Vários andares e rotas compartilham uma ilustração. O terreno também influencia a escolha, por exemplo em encontros na água. O pacote tem 39 fundos carregados, incluindo alternativas genéricas.
+Há 242 identificadores de mapas em [native/locations.h](native/locations.h). Vários andares e rotas compartilham uma ilustração. O terreno também influencia a escolha, por exemplo em encontros na água. O pacote tem 63 fundos carregados, incluindo alternativas genéricas.
 
 Testes no Linux com o núcleo da campanha
 
 - Abertura, seleção do inicial e batalha do rival com seleção automática do laboratório.
 - Troca entre fundo original e redesenhado durante a batalha.
 - Fim do combate no laboratório e encontro selvagem na Rota 1. O teste JNI verificou o cenário e a variação de pixels na grama entre quadros.
-- Renderização isolada de 167 mapas por injeção do identificador e do terreno de teste, comparando 38.400 pixels por quadro.
+- Renderização isolada de 242 mapas por injeção do identificador e do terreno de teste, comparando 38.400 pixels por quadro.
 - Gravação de um save pela interface do jogo, encerramento do processo e retorno ao quarto em novo processo usando Continuar.
+- Estado recuperado em outro processo, com comparação dos quadros após 240 passos em 1×, 2×, 3× e 4×.
+- Testes da geometria dos controles em seis formatos e oito combinações de preferências.
 
 A exportação pelo seletor de arquivos, os botões por toque e a reprodução no dispositivo ainda precisam de testes Android. A campanha não foi jogada até os créditos. A recompilação nativa integral segue em aberto.
 

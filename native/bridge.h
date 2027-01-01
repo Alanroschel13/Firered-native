@@ -29,13 +29,39 @@ int playFrame(int input){
 }
 #if defined(__ANDROID__) || defined(TEST_JNI)
 #include <jni.h>
+JNIEXPORT jbyteArray JNICALL Java_br_firered_Campaign_capture(JNIEnv* e,jclass cls){
+ size_t len=retro_serialize_size();
+ if(!len||len>8*1024*1024)return NULL;
+ jbyteArray data=(*e)->NewByteArray(e,len);
+ if(!data)return NULL;
+ jbyte* out=(*e)->GetByteArrayElements(e,data,NULL);
+ if(!out)return NULL;
+ bool ok=retro_serialize(out,len);
+ (*e)->ReleaseByteArrayElements(e,data,out,0);
+ return ok?data:NULL;
+}
+JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_restore(JNIEnv* e,jclass cls,jbyteArray data){
+ if(!data)return 0;
+ int len=(*e)->GetArrayLength(e,data);
+ if(len<1024||len>8*1024*1024)return 0;
+ jbyte* src=(*e)->GetByteArrayElements(e,data,NULL);
+ if(!src)return 0;
+ bool ok=retro_unserialize(src,len);
+ (*e)->ReleaseByteArrayElements(e,data,src,JNI_ABORT);
+ if(ok){buttons=used=animFrame=0;biome=-1;}
+ return ok;
+}
+JNIEXPORT void JNICALL Java_br_firered_Campaign_advance(JNIEnv* e,jclass cls,jint keys,jint extra,jboolean fancy){
+ enabledScene=fancy;
+ for(int i=0;i<extra&&i<3;i++)playFrame(keys);
+}
 JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_boot(JNIEnv* e,jclass cls,jbyteArray bytes,jshortArray art,jbyteArray save){
  jbyte* src=(*e)->GetByteArrayElements(e,bytes,NULL);
  if(!src)return 0;
  int ok=beginGame(src);
  (*e)->ReleaseByteArrayElements(e,bytes,src,JNI_ABORT);
  if(!ok)return 0;
- (*e)->GetShortArrayRegion(e,art,0,39*38400,(jshort*)atlas);
+ (*e)->GetShortArrayRegion(e,art,0,63*38400,(jshort*)atlas);
  if(save)(*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
  return 1;
 }

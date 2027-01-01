@@ -18,18 +18,21 @@ public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
+  static native byte[] capture();
+  static native boolean restore(byte[] data);
+  static native void advance(int keys, int extra, boolean fancy);
   static boolean ready;
   Pad pad;
   AtomicFile file;
   byte[] saved = new byte[131072], next = new byte[131072];
   boolean fancy;
   short[] art() throws IOException {
-    short[] result = new short[39 * 38400];
+    short[] result = new short[63 * 38400];
     Bitmap tile = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565);
     Canvas canvas = new Canvas(tile);
     ShortBuffer out = ShortBuffer.allocate(38400);
-    String[] sheets = {
-        "scenes.png", "places.png", "gyms.png", "league.png", "journey.png", "routes.png"};
+    String[] sheets = {"scenes.png", "places.png", "gyms.png", "league.png", "journey.png",
+        "routes.png", "islands.png", "summits.png", "harbors.png"};
     for (int fileId = 0; fileId < sheets.length; fileId++) {
       try (InputStream in = getAssets().open(sheets[fileId])) {
         Bitmap src = BitmapFactory.decodeStream(in);
@@ -63,6 +66,11 @@ public class Campaign extends Activity {
   }
   public void onCreate(Bundle b) {
     super.onCreate(b);
+    immersive();
+    stick = getPreferences(0).getBoolean("stick", false);
+    large = getPreferences(0).getBoolean("large", false);
+    swap = getPreferences(0).getBoolean("swap", false);
+    haptics = getPreferences(0).getBoolean("haptic", true);
     file = new AtomicFile(new File(getFilesDir(), "campanha.sav"));
     fancy = getPreferences(0).getBoolean("art", true);
     try {
@@ -153,47 +161,190 @@ public class Campaign extends Activity {
       }
     }).start();
   }
-  void menu() {
-    if (menuOpen || pad == null)
-      return;
+  int speed = 1;
+  boolean large, stick, swap, haptics;
+  void toast(String message) {
+    Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+  }
+  @SuppressWarnings("deprecation")
+  void immersive() {
+    if (Build.VERSION.SDK_INT >= 30) {
+      WindowInsetsController bars = getWindow().getInsetsController();
+      if (bars != null) {
+        bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        bars.hide(WindowInsets.Type.systemBars());
+        return;
+      }
+    }
+    getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+  }
+  public void onWindowFocusChanged(boolean focus) {
+    super.onWindowFocusChanged(focus);
+    if (focus)
+      immersive();
+    else if (pad != null)
+      pad.mask = pad.tap = 0;
+  }
+  void pauseGame() {
     menuOpen = true;
     pad.stop();
     persist();
-    String[] items = {
-        "Continuar", "Exportar save (.sav)", "Explorar Pallet nativa", "Sair do jogo"};
-    AlertDialog dialog =
-        new AlertDialog.Builder(this)
-            .setTitle("Jogo pausado")
-            .setItems(items,
-                (d, i) -> {
-                  if (i == 1)
-                    exportSave();
-                  if (i == 2)
-                    startActivity(new Intent(this, Main.class));
-                  if (i == 3) {
-                    dialogPending = true;
-                    new AlertDialog.Builder(this)
-                        .setTitle("Sair da campanha?")
-                        .setMessage("O progresso desde o último SALVAR no jogo pode ser perdido.")
-                        .setPositiveButton("Sair", (v, j) -> finish())
-                        .setNegativeButton("Continuar", null)
-                        .setOnDismissListener(v -> resumeFromMenu())
-                        .show();
-                  }
-                })
-            .create();
-    dialog.setOnDismissListener(d -> {
-      if (!dialogPending)
-        resumeFromMenu();
-    });
-    dialog.show();
   }
-  boolean dialogPending;
+  void dialog(AlertDialog.Builder b) {
+    AlertDialog d = b.create();
+    d.setOnDismissListener(v -> {
+      if (current == d) {
+        current = null;
+        resumeFromMenu();
+      }
+    });
+    current = d;
+    d.show();
+  }
+  AlertDialog current;
   void resumeFromMenu() {
-    dialogPending = false;
     menuOpen = false;
-    if (foreground && !isFinishing() && pad != null)
+    if (foreground && !isFinishing() && pad != null) {
+      immersive();
       pad.start();
+    }
+  }
+  void menu() {
+    if (menuOpen || pad == null)
+      return;
+    pauseGame();
+    dialog(new AlertDialog.Builder(this)
+               .setTitle("FireRed  /  Pausa")
+               .setItems(new String[] {"Continuar", "Controles",
+                             "Cenários • " + (fancy ? "Redesenhados" : "GBA"),
+                             "Exportar save (.sav)", "Explorar Pallet nativa", "Sair do jogo"},
+                   (d, i) -> {
+                     if (i == 1)
+                       controls();
+                     if (i == 2) {
+                       fancy = !fancy;
+                       getPreferences(0).edit().putBoolean("art", fancy).apply();
+                     }
+                     if (i == 3)
+                       exportSave();
+                     if (i == 4)
+                       startActivity(new Intent(this, Main.class));
+                     if (i == 5)
+                       dialog(new AlertDialog.Builder(this)
+                                  .setTitle("Sair da campanha?")
+                                  .setMessage("O progresso que você não salvou pode ser perdido.")
+                                  .setPositiveButton("Sair", (v, j) -> finish())
+                                  .setNegativeButton("Voltar", null));
+                   }));
+  }
+  void controls() {
+    boolean[] values = {stick, large, swap, haptics};
+    dialog(new AlertDialog.Builder(this)
+               .setTitle("Controles")
+               .setMultiChoiceItems(new String[] {"Alavanca virtual", "Botões maiores",
+                                        "Direcional à direita", "Vibração ao tocar"},
+                   values, (d, i, on) -> values[i] = on)
+               .setPositiveButton("Aplicar",
+                   (d, i) -> {
+                     stick = values[0];
+                     large = values[1];
+                     swap = values[2];
+                     haptics = values[3];
+                     getPreferences(0)
+                         .edit()
+                         .putBoolean("stick", stick)
+                         .putBoolean("large", large)
+                         .putBoolean("swap", swap)
+                         .putBoolean("haptic", haptics)
+                         .apply();
+                     pad.invalidate();
+                   })
+               .setNegativeButton("Cancelar", null));
+  }
+  AtomicFile slot(int i) {
+    return new AtomicFile(new File(getFilesDir(), "fr04-" + i + ".state"));
+  }
+  void slots(boolean save) {
+    pauseGame();
+    String[] names = new String[3];
+    for (int i = 0; i < names.length; i++) {
+      long time = slot(i).getBaseFile().lastModified();
+      names[i] = "Espaço " + (i + 1) + "    •    "
+          + (time == 0 ? "Vazio"
+                       : android.text.format.DateFormat.format("dd/MM/yyyy  HH:mm", time));
+    }
+    dialog(new AlertDialog.Builder(this)
+               .setTitle(save ? "Salvar estado" : "Carregar estado")
+               .setItems(names,
+                   (d, i) -> {
+                     boolean exists = slot(i).getBaseFile().exists();
+                     if (!exists) {
+                       if (save)
+                         writeSlot(i);
+                       else
+                         toast("Este espaço está vazio.");
+                       return;
+                     }
+                     dialog(new AlertDialog.Builder(this)
+                                .setTitle(names[i])
+                                .setMessage(save ? "Substituir o estado deste espaço?"
+                                                 : "Voltar a este ponto? Você perderá o progresso "
+                                                   + "atual que não salvou.")
+                                .setPositiveButton(save ? "Substituir" : "Carregar",
+                                    (v, j) -> {
+                                      if (save)
+                                        writeSlot(i);
+                                      else
+                                        readSlot(i);
+                                    })
+                                .setNegativeButton("Cancelar", null));
+                   })
+               .setNegativeButton("Voltar", null));
+  }
+  void writeSlot(int i) {
+    byte[] data = capture();
+    if (data == null) {
+      toast("Não foi possível capturar o estado.");
+      return;
+    }
+    AtomicFile f = slot(i);
+    FileOutputStream raw = null;
+    try {
+      java.util.zip.CRC32 sum = new java.util.zip.CRC32();
+      sum.update(data);
+      raw = f.startWrite();
+      DataOutputStream out = new DataOutputStream(raw);
+      out.writeInt(0x46520501);
+      out.writeLong(sum.getValue());
+      out.write(data);
+      out.flush();
+      f.finishWrite(raw);
+      toast("Estado salvo no espaço " + (i + 1));
+    } catch (IOException ex) {
+      f.failWrite(raw);
+      toast("Falha ao gravar estado.");
+    }
+  }
+  void readSlot(int i) {
+    try {
+      byte[] file = slot(i).readFully();
+      if (file.length < 1036 || file.length > 8388620)
+        throw new IOException();
+      DataInputStream in = new DataInputStream(new ByteArrayInputStream(file));
+      if (in.readInt() != 0x46520501)
+        throw new IOException();
+      long expected = in.readLong();
+      byte[] data = Arrays.copyOfRange(file, 12, file.length);
+      java.util.zip.CRC32 sum = new java.util.zip.CRC32();
+      sum.update(data);
+      if (sum.getValue() != expected || !restore(data))
+        throw new IOException();
+      speed = 1;
+      toast("Estado carregado • 1×");
+    } catch (IOException ex) {
+      toast("Estado inválido ou incompatível.");
+    }
   }
   @Override
   public void onBackPressed() {
@@ -213,7 +364,7 @@ public class Campaign extends Activity {
     }
     super.onPause();
   }
-  class Pad extends View implements Choreographer.FrameCallback {
+  class Pad extends ConsoleView implements Choreographer.FrameCallback {
     Bitmap screen = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565);
     short[] video = new short[38400], sound = new short[8192];
     ShortBuffer buf = ShortBuffer.wrap(video);
@@ -221,12 +372,7 @@ public class Campaign extends Activity {
     long deadline;
     int mask, tap, count;
     boolean active;
-    Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-    float scale, offset, base;
-    final int[] ids = {4, 5, 6, 7, 0, 8, 2, 3, 10, 11};
-    final float[] xs = {90, 90, 36, 144, 224, 306, 132, 228, 38, 322};
-    final float[] ys = {-53, 53, 0, 0, 21, -21, 107, 107, -114, -114};
-    final String[] labels = {"▲", "▼", "◀", "▶", "B", "A", "SELECT", "START", "L", "R"};
+
     Pad() {
       super(Campaign.this);
     }
@@ -273,16 +419,21 @@ public class Campaign extends Activity {
       if (now - deadline > 70000000)
         deadline = now;
       boolean changed = false;
-      while (now >= deadline) {
+      int budget = speed == 1 ? 4 : 2;
+      while (now >= deadline && budget-- > 0) {
+        if (speed > 1)
+          advance(mask | tap, speed - 1, fancy);
         int n = step(mask | tap, video, sound, fancy);
         tap = 0;
-        if (audio != null && n > 0)
+        if (speed == 1 && audio != null && n > 0)
           audio.write(sound, 0, n, AudioTrack.WRITE_NON_BLOCKING);
         deadline += 16742706;
         changed = true;
         if (++count % 180 == 0)
           persist();
       }
+      if (now >= deadline)
+        deadline = now + 16742706;
       if (changed) {
         buf.rewind();
         screen.copyPixelsFromBuffer(buf);
@@ -290,65 +441,72 @@ public class Campaign extends Activity {
       }
       Choreographer.getInstance().postFrameCallback(this);
     }
-    void text(Canvas c, String s, float x, float y, int size, int color) {
-      p.setTextAlign(Paint.Align.CENTER);
-      p.setTextSize(size);
-      p.setColor(color);
-      p.setTypeface(Typeface.DEFAULT_BOLD);
-      c.drawText(s, x, y + size * .35f, p);
+    final RectF dst = new RectF();
+    public void screen(float x, float y, float width, float height) {
+      dst.set(x, y, x + width, y + height);
+      canvas.drawBitmap(screen, null, dst, null);
     }
     protected void onDraw(Canvas c) {
-      c.drawColor(0xff101b2e);
-      scale = Math.min(getWidth() / 360f, getHeight() / 632f);
-      offset = (getWidth() - 360 * scale) / 2;
-      c.translate(offset, 0);
+      c.drawColor(Deck.BACK);
+      scale = Math.min(getHeight() / 360f, getWidth() / 600f);
+      if (scale <= 0)
+        return;
+      vertical = (getHeight() - scale * 360) / 2;
+      c.translate(0, vertical);
       c.scale(scale, scale);
-      base = getHeight() / scale - 169;
-      float top = (base - 370) / 2 + 17;
-      text(c, fancy ? "CENÁRIOS  •  NOVOS" : "CENÁRIOS  •  GBA", 90, top - 28, 12, 0xff86e3ca);
-      text(c, "MENU   Ⅱ", 277, top - 28, 12, 0xffffcc91);
-      c.drawBitmap(screen, null, new RectF(0, top, 360, top + 240), null);
-      for (int i = 0; i < 10; i++) {
-        float x = xs[i], y = base + ys[i];
-        boolean ab = i == 4 || i == 5;
-        p.setColor((mask & (1 << ids[i])) != 0 ? 0xff50b59f : ab ? 0xffed6255 : 0xff314864);
-        if (ab)
-          c.drawCircle(x, y, 35, p);
-        else {
-          int w = i < 4 ? 25 : 35, h = i < 4 ? 25 : 17;
-          c.drawRoundRect(x - w, y - h, x + w, y + h, 12, 12, p);
-        }
-        text(c, labels[i], x, y, ab ? 25 : i < 4 ? 19 : 12, Color.WHITE);
-      }
+      deck.layout(getWidth() / scale, large, stick, swap);
+      canvas = c;
+      deck.draw(this, mask, speed);
+      canvas = null;
+    }
+    void feedback() {
+      if (haptics)
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     }
     public boolean onTouchEvent(MotionEvent e) {
-      if (scale == 0)
+      if (scale <= 0 || !active)
         return true;
-      int action = e.getActionMasked(), keys = 0;
-      float top = (base - 370) / 2 + 17;
-      if (action == 0 && Math.abs(e.getY() / scale - top + 28) < 23) {
-        if (e.getX() < getWidth() / 2) {
-          fancy = !fancy;
-          getPreferences(0).edit().putBoolean("art", fancy).apply();
-        } else
-          menu();
+      int action = e.getActionMasked();
+      if (action == MotionEvent.ACTION_CANCEL) {
+        mask = tap = 0;
+        invalidate();
         return true;
       }
+      int keys = 0;
       for (int j = 0; j < e.getPointerCount(); j++) {
-        if (action == 1 || action == 3 || (action == 6 && j == e.getActionIndex()))
+        if (action == MotionEvent.ACTION_UP
+            || (action == MotionEvent.ACTION_POINTER_UP && j == e.getActionIndex()))
           continue;
-        float x = (e.getX(j) - offset) / scale, y = e.getY(j) / scale - base;
-        if (x >= 0 && x < 176 && Math.abs(y) < 85) {
-          float dx = x - 90;
-          if (Math.max(Math.abs(y), Math.abs(dx)) > 12)
-            keys |= 1 << (Math.abs(dx) > Math.abs(y) ? dx > 0 ? 7 : 6 : y > 0 ? 5 : 4);
-        } else
-          for (int i = 4; i < 10; i++)
-            if (Math.abs(xs[i] - x) < 40 && Math.abs(ys[i] - y) < (i < 6 ? 42 : 24))
-              keys |= 1 << ids[i];
+        float x = e.getX(j) / scale, y = (e.getY(j) - vertical) / scale;
+        if (y < 0 || y > 360)
+          continue;
+        int hit = deck.hit(x, y);
+        if (hit < 0 && action == MotionEvent.ACTION_DOWN) {
+          feedback();
+          if (hit == Deck.SPEED) {
+            speed = speed % 4 + 1;
+            if (audio != null) {
+              audio.pause();
+              audio.flush();
+              if (speed == 1)
+                audio.play();
+            }
+            toast(speed == 1 ? "Velocidade normal" : "Velocidade " + speed + "× • sem áudio");
+            invalidate();
+          } else if (hit == Deck.MENU)
+            menu();
+          else
+            slots(hit == Deck.SAVE);
+          return true;
+        }
+        if (hit > 0)
+          keys |= hit;
       }
+      if ((keys & ~mask) != 0)
+        feedback();
       tap |= keys & ~mask;
       mask = keys;
+      invalidate();
       return true;
     }
   }

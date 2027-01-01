@@ -26,3 +26,15 @@ bash test.sh "/caminho/jogo.gba" /tmp/fire
 O replay começa com Flash limpa e deve terminar com scene=14 layout=82e7790. Ao editar os cabeçalhos, repita a cópia e recompile os núcleos.
 
 A suíte também testa gravação e restauração em processos separados. Para testar o caminho JNI no Linux, execute `bash jni-test.sh "/caminho/jogo.gba"` após preparar o código do mGBA conforme as instruções acima. O teste usa o JDK local, o cabeçalho JNI do NDK e um leitor das artes em Java AWT. A saída indica o caminho dos quadros salvos. A atividade Android e o seletor de arquivos requerem validação separada.
+
+## Testes da versão 0.5
+
+O teste JNI também restaura o estado em outro processo e compara o quadro resultante com a referência. Para testar as áreas de toque e gerar prévias com a mesma geometria da tela, defina FRAME com o caminho do arquivo frame.png.route.png produzido pelo teste JNI.
+
+~~~sh
+out=$(mktemp -d)
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$out" Deck.java tests/Preview.java
+java -ea -Djava.awt.headless=true -cp "$out" br.firered.Preview "$FRAME" "$out/preview"
+~~~
+
+O ícone fica em res/drawable-nodpi. Os recursos Android são compilados com aapt2. O APK usa o mesmo identificador de aplicativo da 0.4. Para manter os dados locais em uma atualização, use a mesma chave e evite desinstalar a versão anterior.

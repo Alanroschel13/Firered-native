@@ -6,7 +6,7 @@ extern int beginGame(const void*), playFrame(int),
 extern uint16_t frame565[];
 static unsigned char rom[1 << 24], map[4096];
 int main(int argc, char** argv) {
-  assert(argc == 3);
+  assert(argc == 4);
   assert(fread(rom, 1, sizeof rom, stdin) == sizeof rom);
   assert(beginGame(rom));
   for (int i = 0; i < 1200; i++) playFrame(i % 12 < 5 ? 256 : 0);
@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
 #include "native/locations.h"
   };
   for (unsigned i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-    FILE* fp = fopen(argv[cases[i].id ? 2 : 1], "rb");
+    FILE* fp = fopen(argv[cases[i].id >= 55 && cases[i].id <= 61 ? 3 : cases[i].id ? 2 : 1], "rb");
     assert(fp && fread(map, 1, 4096, fp) == 4096);
     fclose(fp);
     int hits = probe(cases[i].layout, map, cases[i].id);

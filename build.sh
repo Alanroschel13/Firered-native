@@ -9,12 +9,13 @@ tmp=$(mktemp -d)
 mkdir -p "$tmp"/{assets,classes,lib/arm64-v8a}
 echo "51ab6d001412cdc3d6da16fb824ab8084123b1dd  $1" | sha1sum -c -
 cp "$1" "$tmp/assets/game.gba"
-cp scenes.png places.png gyms.png league.png journey.png routes.png LICENSE-mGBA "$tmp/assets/"
+cp scenes.png places.png gyms.png league.png journey.png routes.png islands.png summits.png harbors.png LICENSE-mGBA "$tmp/assets/"
 cp /tmp/arm/libmgba_libretro.so "$tmp/lib/arm64-v8a/"
 cd "$tmp"
-java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java" "$root/Campaign.java"
+java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java" "$root/Campaign.java" "$root/Deck.java" "$root/ConsoleView.java"
 d8 --min-api 24 --lib "$sdk" classes/br/firered/*.class
-aapt2 link -I "$sdk" --manifest "$root/AndroidManifest.xml" -A assets -o base.apk
+aapt2 compile --dir "$root/res" -o icons.zip
+aapt2 link icons.zip -I "$sdk" --manifest "$root/AndroidManifest.xml" -A assets -o base.apk
 "$clang" -O2 -shared -fPIC -nostdlib++ -Wl,-z,max-page-size=16384 "$root/native/world.cpp" -o lib/arm64-v8a/libfirered.so
 zip -q base.apk classes.dex lib/arm64-v8a/*.so
 zipalign -f 4 base.apk aligned.apk
