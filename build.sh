@@ -9,7 +9,9 @@ tmp=$(mktemp -d)
 mkdir -p "$tmp"/{assets,classes,lib/arm64-v8a}
 echo "51ab6d001412cdc3d6da16fb824ab8084123b1dd  $1" | sha1sum -c -
 cp "$1" "$tmp/assets/game.gba"
-cp scenes.png places.png gyms.png league.png journey.png routes.png islands.png summits.png harbors.png LICENSE-mGBA "$tmp/assets/"
+cp LICENSE-mGBA "$tmp/assets/"
+java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java
+java -Djava.awt.headless=true -cp "$tmp/packer" br.firered.PackArt "$tmp/assets/battle.rgb565"
 cp /tmp/arm/libmgba_libretro.so "$tmp/lib/arm64-v8a/"
 cd "$tmp"
 java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java" "$root/Campaign.java" "$root/Deck.java" "$root/ConsoleView.java"

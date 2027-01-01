@@ -2,7 +2,9 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
-## Versão 0.5
+## Versão 0.5.1
+
+A tela cheia é ativada depois que a janela recebeu foco e os controles foram anexados. Os cenários são convertidos para RGB565 durante a compilação com tools/PackArt.java. Em caso de falha de leitura, a tela informa a etapa sem substituir o save.
 
 Abra o jogo na horizontal. Os dois lados do celular aceitam toque simultâneo. Em **Menu → Controles**, troque a cruz por alavanca virtual, aumente os botões, inverta os lados e ative ou desative a resposta tátil. As preferências ficam salvas.
 

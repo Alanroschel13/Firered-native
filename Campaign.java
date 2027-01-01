@@ -12,9 +12,7 @@ import java.nio.ShortBuffer;
 import java.util.Arrays;
 
 public class Campaign extends Activity {
-  static {
-    System.loadLibrary("mgba_libretro");
-  }
+
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
@@ -27,53 +25,43 @@ public class Campaign extends Activity {
   byte[] saved = new byte[131072], next = new byte[131072];
   boolean fancy;
   short[] art() throws IOException {
-    short[] result = new short[63 * 38400];
-    Bitmap tile = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565);
-    Canvas canvas = new Canvas(tile);
-    ShortBuffer out = ShortBuffer.allocate(38400);
-    String[] sheets = {"scenes.png", "places.png", "gyms.png", "league.png", "journey.png",
-        "routes.png", "islands.png", "summits.png", "harbors.png"};
-    for (int fileId = 0; fileId < sheets.length; fileId++) {
-      try (InputStream in = getAssets().open(sheets[fileId])) {
-        Bitmap src = BitmapFactory.decodeStream(in);
-        for (int i = 0; i < (fileId == 0 ? 6 : fileId == 1 ? 2 : 8); i++) {
-          int index = fileId == 0 ? i : i == 0 ? 6 : 0;
-          int left = fileId == 0 ? 512 * (i % 3) : 0, top = fileId == 0 ? 512 * (i / 3) : 627 * i;
-          int w = fileId == 0 ? 512 : 1254, h = fileId == 0 ? 352 : 627;
-          if (fileId >= 2) {
-            index = 7 + (fileId - 2) * 8 + i;
-            w = src.getWidth() / 2;
-            h = src.getHeight() / 4;
-            left = w * (i % 2);
-            top = src.getHeight() * (i / 2) / 4;
-          }
-          Paint filter = new Paint(Paint.FILTER_BITMAP_FLAG);
-          int horizon = top + h * 47 / 100;
-          canvas.drawBitmap(src, new Rect(left + 3, top + 3, left + w - 3, horizon),
-              new Rect(0, 0, 240, 48), filter);
-          canvas.drawBitmap(src, new Rect(left + 3, horizon, left + w - 3, top + h - 3),
-              new Rect(0, 48, 240, 125), filter);
-          canvas.drawBitmap(src, new Rect(left + 3, top + h - 28, left + w - 3, top + h - 3),
-              new Rect(0, 125, 240, 160), filter);
-          out.rewind();
-          tile.copyPixelsToBuffer(out);
-          System.arraycopy(out.array(), 0, result, index * 38400, 38400);
-        }
-        src.recycle();
+    short[] result=new short[63*38400];
+    byte[] block=new byte[38400*2];
+    try(DataInputStream in=new DataInputStream(getAssets().open("battle.rgb565"))){
+      ShortBuffer colors=java.nio.ByteBuffer.wrap(block)
+          .order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer();
+      for(int i=0;i<63;i++){
+        in.readFully(block);
+        colors.position(0);
+        colors.get(result,i*38400,38400);
       }
+      if(in.read()!=-1)throw new IOException("Arquivo de cenários inválido");
     }
     return result;
   }
   public void onCreate(Bundle b) {
     super.onCreate(b);
-    immersive();
+    android.widget.TextView loading = new android.widget.TextView(this);
+    loading.setBackgroundColor(Deck.BACK);
+    loading.setTextColor(Deck.LIGHT);
+    loading.setGravity(Gravity.CENTER);
+    loading.setText("FireRed  •  Carregando…");
+    setContentView(loading);
+    loading.post(() -> {
+      if (!isFinishing() && !isDestroyed()) openGame(loading);
+    });
+  }
+  private void openGame(android.widget.TextView loading) {
     stick = getPreferences(0).getBoolean("stick", false);
     large = getPreferences(0).getBoolean("large", false);
     swap = getPreferences(0).getBoolean("swap", false);
     haptics = getPreferences(0).getBoolean("haptic", true);
     file = new AtomicFile(new File(getFilesDir(), "campanha.sav"));
     fancy = getPreferences(0).getBoolean("art", true);
+    String stage="núcleo ARM64";
     try {
+      System.loadLibrary("mgba_libretro");
+      stage="save";
       Arrays.fill(saved, (byte) 255);
       if (file.getBaseFile().exists() || new File(file.getBaseFile() + ".bak").exists()) {
         saved = file.readFully();
@@ -81,20 +69,31 @@ public class Campaign extends Activity {
           throw new IOException();
       }
       if (!ready) {
+        stage="ROM";
         byte[] rom = new byte[1 << 24];
         try (DataInputStream in = new DataInputStream(getAssets().open("game.gba"))) {
           in.readFully(rom);
         }
-        ready = boot(rom, art(), saved);
+        stage="cenários";
+        short[] scenes=art();
+        stage="inicialização do núcleo";
+        ready = boot(rom, scenes, saved);
         if (!ready)
           throw new IOException();
       }
+      stage="controles";
       pad = new Pad();
       setContentView(pad);
       getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    } catch (IOException ex) {
-      Toast.makeText(this, "Falha ao abrir o jogo ou save.", Toast.LENGTH_LONG).show();
-      finish();
+      if (foreground) pad.start();
+      if (hasWindowFocus()) immersive();
+    } catch (IOException | RuntimeException | LinkageError ex) {
+      if(pad!=null)pad.stop();
+      pad=null;
+      android.util.Log.e("FireRed",stage,ex);
+      loading.setText("Falha ao abrir • "+stage+"\n"+ex.getClass().getSimpleName()
+          +"\nMantenha o aplicativo instalado para preservar os saves.");
+      setContentView(loading);
     }
   }
   void persist() {
@@ -168,15 +167,8 @@ public class Campaign extends Activity {
   }
   @SuppressWarnings("deprecation")
   void immersive() {
-    if (Build.VERSION.SDK_INT >= 30) {
-      WindowInsetsController bars = getWindow().getInsetsController();
-      if (bars != null) {
-        bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        bars.hide(WindowInsets.Type.systemBars());
-        return;
-      }
-    }
-    getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+    if (pad == null || !pad.isAttachedToWindow() || !hasWindowFocus()) return;
+    pad.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
         | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
   }
   public void onWindowFocusChanged(boolean focus) {
@@ -348,7 +340,7 @@ public class Campaign extends Activity {
   }
   @Override
   public void onBackPressed() {
-    menu();
+    if(pad==null)finish();else menu();
   }
   protected void onResume() {
     super.onResume();
