@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+ZOOM = 3        # ampliação do desenho antes do contorno
 OUT = Path(__file__).resolve().parent.parent / 'hd/people'
 DIRS = ('down', 'up', 'left')
 PLAYERS = ('Red', 'Green')
@@ -114,6 +115,7 @@ def act(d, p, c, task):
     kind, a, ph = task
     at = (0, 0)
     d.neutral()
+    d.face('down')
     if p:
         p.show(bike=kind in ('bike', 'bikeraise', 'seek'))
     if kind == 'idle':
@@ -127,7 +129,7 @@ def act(d, p, c, task):
     elif kind == 'look':
         d.head.rotation_euler[2] = a * radians(32)
     elif kind == 'raise':
-        d.reach(-1, 168, 6, -16)
+        d.reach(-1, 158, 12, -46)
     elif kind == 'bow':
         d.chest.rotation_euler = (radians(26), 0, 0)
         d.head.rotation_euler = (radians(10), 0, 0)
@@ -137,7 +139,7 @@ def act(d, p, c, task):
         ride(d, ph if kind == 'bike' else None)
         d.face(a or 'down')
         if kind == 'bikeraise':
-            d.reach(-1, 168, 6, -16)
+            d.reach(-1, 158, 12, -46)
     elif kind == 'surf':
         d.sit(74, 84, 2.6)
         for s in (-1, 1):
@@ -173,7 +175,7 @@ def act(d, p, c, task):
         d.chest.rotation_euler[0] = radians((-8, -4, 14, 8)[k])
         for s, w in ((1, 1), (-1, -1)):
             d.leg[s].rotation_euler = (-radians(16 * w), 0, 0)
-        p.rod.location = (0, -5.2, 11.4)
+        p.rod.location = (0, -5.4, 10.0)
         p.rod.rotation_euler = (-radians(tilt), radians(side), 0)
         d.face(face)
     elif kind == 'lie':
@@ -201,10 +203,67 @@ def cut(img, line, radius, scale=4):
     return np.concatenate([rgb, al[..., None]], -1).astype(np.uint8)
 
 
+def shoot(pen, tmp):
+    import bpy, cv2
+    s, layer = bpy.context.scene, bpy.context.view_layer
+    s.render.filepath = tmp
+    bpy.ops.render.render(write_still=True)
+    color = np.array(Image.open(tmp))
+    c, keep = s.cycles, (s.cycles.samples, s.cycles.use_denoising)
+    layer.material_override = pen
+    c.samples, c.use_denoising, s.render.filter_size = 1, False, .01
+    s.view_settings.view_transform, s.render.image_settings.color_depth = 'Raw', '16'
+    bpy.ops.render.render(write_still=True)
+    lines = cv2.imread(tmp, cv2.IMREAD_UNCHANGED)[..., [2, 1, 0, 3]].astype(np.float32)
+    layer.material_override = None
+    c.samples, c.use_denoising, s.render.filter_size = *keep, 1.5
+    s.view_settings.view_transform, s.render.image_settings.color_depth = 'Standard', '8'
+    return color, lines
+
+
+def facing(task):
+    kind, a, _ = task
+    if kind == 'fish':
+        return ('left', 'up', 'down')[a // 4]
+    return a if a in DIRS else 'down'
+
+
+def crown(a, d, head, task):
+    """Cola a cabeça da folha no pescoço do modelo."""
+    import bpy, hero
+    from bpy_extras.object_utils import world_to_camera_view
+    bpy.context.view_layer.update()
+    m = d.head.matrix_world
+    p = world_to_camera_view(bpy.context.scene, bpy.context.scene.camera, m.translation)
+    h, w = a.shape[:2]
+    im, (nx, ny) = head
+    if task[0] == 'item' and task[1] == 1:
+        im = hero.move(im, nx, ny, dy=8)
+    else:
+        im = hero.move(im)
+    # hero.cell põe (200, 500) da folha no pé da célula
+    k = hero.SCALE
+    top = hero.cell(im, w, h, h / 2)
+    M = Image.new('RGBA', (w, h))
+    dx = round(p.x * w - (w / 2 + (nx - 200) * k))
+    dy = round((1 - p.y) * h - (h / 2 + (ny - 500) * k))
+    M.paste(top, (dx, dy))
+    out = Image.fromarray(a)
+    out.alpha_composite(M)
+    return np.array(out)
+
+
 def render(name):
     import bpy, doll
     from cast import CAST
     from ink import ink
+    if name == 'Red':
+        import hero
+        todo = hero.frames()
+        sheet = Image.new('RGBA', (768, -(-len(todo) // 8) * 144))
+        for i, f in enumerate(todo):
+            sheet.paste(f, (i % 8 * 96, i // 8 * 144))
+        return save(sheet, name, len(todo))
     who = name[:-4] if name.endswith('Gear') else name
     c = dict(CAST[who])
     if name == 'SittingBoy':
@@ -213,9 +272,17 @@ def render(name):
     doll.reset()
     big = wide(name)
     w, h, foot = (48, 48, 14) if big else (24, 36, 4)
-    doll.frame(w, h, foot)
+    doll.frame(w, h, foot, 4 * ZOOM)
+    doll.PART.clear()
+    pen = doll.lines()
     d = doll.Doll(c)
     props = Props(d, c) if big and name != 'OldManLyingDown' else None
+    heads = None
+    if name == 'RedGear':        # a cabeça é a da folha de referência
+        import hero
+        heads = hero.heads()
+        for o in d.head.children_recursive:
+            o.visible_camera = o.visible_shadow = False
     todo = tasks(name)
     sheet = Image.new('RGBA', (8 * w * 4, -(-len(todo) // 8) * h * 4))
     tmp = tempfile.mktemp(suffix='.png')
@@ -223,9 +290,9 @@ def render(name):
         dx, dy = act(d, props, c, t)
         if c.get('swim'):
             d.root.location = (0, 0, -3.2 if not c.get('tube') else -1.2)
-        bpy.context.scene.render.filepath = tmp
-        bpy.ops.render.render(write_still=True)
-        a = ink(np.array(Image.open(tmp)))
+        a = ink(*shoot(pen, tmp), ZOOM)
+        if heads:
+            a = crown(a, d, heads[facing(t)], t)
         if c.get('swim'):
             a = cut(a, (h - foot - (5 if not c.get('tube') else 2)) * 4, 6.4 if not c.get('tube') else 5.6)
         a = Image.fromarray(a)
@@ -233,13 +300,17 @@ def render(name):
         cell.paste(a, (dx * 4, dy * 4))
         sheet.paste(cell, (i % 8 * w * 4, i // 8 * h * 4))
     os.remove(tmp)
+    return save(sheet, name, len(todo))
+
+
+def save(sheet, name, n):
     try:
         import imagequant
         out = imagequant.quantize_pil_image(sheet, dithering_level=.6, max_colors=256)
     except ImportError:
         out = sheet
     out.save(OUT / f'{name}.png', optimize=True)
-    return name, len(todo)
+    return name, n
 
 
 def all_names():

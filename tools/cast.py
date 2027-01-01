@@ -1,6 +1,6 @@
 """Elenco: cores e peças de cada personagem do mapa. Os nomes seguem o pret/pokefirered."""
 W, K, INK = (246, 246, 250), (44, 42, 54), (30, 24, 34)
-RED, BLUE, NAVY, GREEN, YEL = (222, 50, 46), (64, 112, 206), (52, 62, 118), (66, 158, 78), (246, 200, 64)
+RED, BLUE, NAVY, GREEN, YEL = (216, 62, 56), (64, 112, 206), (52, 62, 118), (66, 158, 78), (246, 200, 64)
 BROWN, DARK, BLOND, GOLD = (98, 64, 44), (56, 48, 60), (240, 196, 84), (206, 156, 62)
 GREY, SILVER, ORANGE, PINK, PURPLE = (140, 142, 158), (226, 228, 236), (232, 112, 52), (240, 138, 160), (128, 92, 190)
 TAN, KHAKI, OLIVE, SKY = (214, 176, 120), (176, 150, 98), (112, 128, 66), (110, 180, 226)
@@ -18,8 +18,8 @@ girl = dict(lashes=True, skirt_len=2.6, barelegs=True, sock=W)
 elder = dict(skin=OLD, brow=SILVER, scale=.93)
 kid = dict(scale=.72)
 CAST = dict(
-    Red=dict(hair='messy', hair_color=(96, 58, 42), hat=('cap', RED, W, W, RED), top=RED, sleeve=K, bare=True, inner=W, pants=(66, 110, 200),
-             shoe=(214, 54, 50), sole=W, pack=(244, 190, 62)),
+    Red=dict(hair='messy', hair_color=(104, 68, 50), hat=('cap', (214, 72, 64), W, W, (214, 72, 64)), top=(214, 72, 64), sleeve=(50, 52, 54), bare=True, collar=(206, 208, 222),
+             zip=W, belt=(50, 48, 52), cuff=(46, 44, 48), pants=(88, 136, 192), hem=(160, 184, 216), shoe=(200, 62, 54), sole=W, pack=(240, 190, 66)),
     Green=c(girl, hair='long', hair_color=(140, 88, 52), hat=('cap', W, RED, None, RED), top=(96, 190, 224), bare=True, skirt=RED, skirt_len=2.2,
             shoe=(222, 62, 58), sole=W, bag=YEL),
     RSBrendan=dict(hair='spiky', hair_color=(92, 92, 104), hat=('band', W), top=RED, sleeve=RED, pants=K, bare=True, shoe=YEL, pack=GREEN),

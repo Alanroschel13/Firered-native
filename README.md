@@ -2,6 +2,11 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.13
+
+- **Personagem principal igual à [folha de referência](docs/referencia-personagem.jpg).** Andar e correr usam o próprio desenho da folha, animado por partes em quatro direções. Bicicleta, pesca e surfe usam a mesma cabeça.
+- **NPCs refeitos nesse estilo.** Cabeça menor e com queixo, olhos grandes, cabelo em mechas, bonés altos e contorno fino.
+
 ## Versão 0.12
 
 - **Personagem principal refeito em 3D.** Andar, correr, pedalar, pescar e surfar usam um modelo próprio, visto do mesmo ângulo do cenário. A caminhada e a corrida têm passos intermediários, e o desenho original não reaparece ao correr.

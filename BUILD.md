@@ -13,7 +13,7 @@ python3 tools/things.py "/caminho/jogo.gba" RealESRGAN_x4plus_anime_6B.pth build
 python3 tools/tiles.py "/caminho/jogo.gba" RealESRGAN_x4plus_anime_6B.pth build/hd
 ~~~
 
-Os móveis usam também `pip install bpy`. Leva cerca de dez minutos em quatro núcleos. Os personagens de `hd/people` já estão prontos. Para mudá-los, edite `tools/cast.py` e rode `tools/people.py`. Se a lista mudar, rode `python3 tools/actors.py PASTA_DO_POKEFIRERED`. Sem a tradução, a ROM `pokefirered_rev1.gba` compilada do pret/pokefirered (SHA-1 dd5945db9b930750cb39d00c84da8571feebf417) também serve, com os textos de placas em inglês.
+Os móveis usam também `pip install bpy`. Leva cerca de dez minutos em quatro núcleos. Os personagens de `hd/people` já estão prontos. Para mudá-los, edite `tools/cast.py` (ou `tools/hero.py`, no caso do principal) e rode `tools/people.py`. Se a lista mudar, rode `python3 tools/actors.py PASTA_DO_POKEFIRERED`. Sem a tradução, a ROM `pokefirered_rev1.gba` compilada do pret/pokefirered (SHA-1 dd5945db9b930750cb39d00c84da8571feebf417) também serve, com os textos de placas em inglês.
 
 ## Aplicativo
 

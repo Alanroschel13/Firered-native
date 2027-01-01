@@ -1,5 +1,14 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.13 — personagens na folha de referência
+
+A direção dos personagens é [docs/referencia-personagem.jpg](docs/referencia-personagem.jpg). Ela substitui a cabeça arredondada da 0.12.
+
+- `tools/hero.py` recorta tronco, braços e pernas da folha e gera o andar (16 passos) e o correr (16 passos) em frente, costas e perfil. Também fornece a cabeça para as poses de bicicleta, pesca, surfe e itens.
+- `tools/doll.py` segue as medidas da folha: cerca de 23 pixels do GBA de altura, rosto com queixo, olhos pintados de frente e de perfil, boné alto. A câmera fica quase de frente, como na folha.
+- `tools/ink.py` desenha o contorno externo e as linhas entre as peças.
+- A protagonista feminina usa o modelo 3D, porque a folha só traz o personagem masculino.
+
 ## Versão 0.12 — personagens e interiores
 
 ### Personagens
