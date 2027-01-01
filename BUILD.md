@@ -1,8 +1,7 @@
-# Protótipo Android 0.1
+# Pallet v0.2
 
-O APK de teste inclui a ROM enviada. Use apenas no seu aparelho. A chave de teste é temporária e muda a cada build, então desinstale a versão anterior antes de instalar outra.
+Exploração de cinco mapas com direcional e A para seguir na direção atual. Entre pelas portas e saia pelos tapetes. A posição é salva ao pausar. A versão distribuída usa a chave da v0.1. Builds locais usam chave temporária a menos que SIGN_KEY indique um keystore de teste compatível.
 
-No Android 7 ou superior com suporte a arm64-v8a, abra FireRed • Diálogo. Confira as duas linhas iniciais e toque em Avançar para ler a resposta. Repetir volta ao início. O marcador FA do GBA é tratado como troca de página nesta demonstração. O aplicativo usa fontes do sistema e lê um trecho fixo da tradução. Não executa scripts ou a lógica do jogo.
 
 ## Compilação no Linux x86_64
 
@@ -19,4 +18,4 @@ Na raiz do código, execute:
     /tmp/dialog "/caminho/rom.gba"
     bash build.sh "/caminho/rom.gba"
 
-O resultado será FireRed.apk. O teste de host verifica o texto, a rejeição de entrada truncada, checksum errado e o limite de saída. O arquivo README.md registra a análise anterior ao protótipo.
+O resultado será FireRed.apk. O teste de diálogo acima é da versão anterior. Para testar a renderização execute g++ native/world.cpp -o /tmp/world e depois /tmp/world 0 < jogo.gba > cena.bgra. Os primeiros 384×320 pixels são o mapa e o restante são sprites. IDs de mapa de 0 a 4. Use apenas a ROM original enviada, verificada no build.

@@ -7,14 +7,17 @@ sdk="$D/android-35/android.jar"
 clang="$D/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
 tmp=$(mktemp -d)
 mkdir -p "$tmp"/{assets,classes,lib/arm64-v8a}
+echo "51ab6d001412cdc3d6da16fb824ab8084123b1dd  $1" | sha1sum -c -
 cp "$1" "$tmp/assets/game.gba"
 cd "$tmp"
 java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java"
 d8 --min-api 24 --lib "$sdk" classes/br/firered/*.class
 aapt2 link -I "$sdk" --manifest "$root/AndroidManifest.xml" -A assets -o base.apk
-"$clang" -O2 -shared -fPIC -nostdlib++ -Wl,-z,max-page-size=16384 "$root/native/dialog.cpp" -o lib/arm64-v8a/libfirered.so
+"$clang" -O2 -shared -fPIC -nostdlib++ -Wl,-z,max-page-size=16384 "$root/native/world.cpp" -o lib/arm64-v8a/libfirered.so
 zip -q base.apk classes.dex lib/arm64-v8a/libfirered.so
 zipalign -f 4 base.apk aligned.apk
+if [ -n "${SIGN_KEY:-}" ]; then cp "$SIGN_KEY" test.jks; else
 keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -keyalg RSA -validity 3650 -dname CN=Debug
+fi
 apksigner sign --ks test.jks --ks-pass pass:android --out "$root/FireRed.apk" aligned.apk
 apksigner verify --verbose "$root/FireRed.apk"
