@@ -20,26 +20,27 @@ final class Rom {
     }
   }
   static boolean present(Context c) {
-    try (InputStream in = open(c)) {
+    try (InputStream in = c.getAssets().open("game.gba")) {
       return true;
     } catch (IOException absent) {
-      return false;
+      return file(c).length() == SIZE;
     }
   }
   /** Copia o documento e só o mantém se for a revisão esperada. */
   static boolean install(Context c, Uri source) throws IOException {
-    File part = new File(c.getFilesDir(), "game.part");
+    File part = File.createTempFile("rom", ".part", c.getCacheDir());
     try {
       MessageDigest sum = MessageDigest.getInstance("SHA-1");
       long total = 0;
       try (InputStream in = c.getContentResolver().openInputStream(source);
-           OutputStream out = new FileOutputStream(part)) {
+           FileOutputStream out = new FileOutputStream(part)) {
         if (in == null) throw new IOException();
         byte[] block = new byte[65536];
         for (int n; total <= SIZE && (n = in.read(block)) > 0; total += n) {
           sum.update(block, 0, n);
           out.write(block, 0, n);
         }
+        out.getFD().sync();
       }
       String hex = String.format("%040x", new java.math.BigInteger(1, sum.digest()));
       return total == SIZE && hex.equals(SHA1) && part.renameTo(file(c));

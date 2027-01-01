@@ -26,7 +26,7 @@ java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java
 java -Djava.awt.headless=true -cp "$tmp/packer" br.firered.PackArt "$tmp/assets/battle.rgb565"
 cp /tmp/arm/libmgba_libretro.so "$tmp/lib/arm64-v8a/"
 cd "$tmp"
-java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java" "$root/Campaign.java" "$root/Deck.java" "$root/ConsoleView.java" "$root/Rom.java"
+java -jar "$D/ecj.jar" -8 -proc:none -classpath "$sdk" -d classes "$root/Main.java" "$root/Campaign.java" "$root/Deck.java" "$root/ConsoleView.java" "$root/Rom.java" "$root/SaveFile.java"
 d8 --min-api 24 --lib "$sdk" classes/br/firered/*.class
 aapt2 compile --dir "$root/res" -o icons.zip
 aapt2 link icons.zip -I "$sdk" --manifest manifest.xml -A assets $rename -o base.apk

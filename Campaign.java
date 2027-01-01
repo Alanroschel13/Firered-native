@@ -60,6 +60,7 @@ public class Campaign extends Activity {
         openGame(loading);
       else
         askRom(loading, "Escolha a sua ROM FireRed PT-BR v1.1 (.gba)");
+      deliverPending();
     });
   }
   private static final int ROM = 42, IMPORT = 43;
@@ -102,30 +103,87 @@ public class Campaign extends Activity {
       });
     }).start();
   }
-  private void receiveSave(android.net.Uri source) {
-    byte[] data = new byte[131072];
-    try (InputStream raw = getContentResolver().openInputStream(source)) {
-      if (raw == null)
-        throw new IOException();
-      new DataInputStream(raw).readFully(data);
-    } catch (IOException | SecurityException e) {
-      toast("Arquivo de save inválido. Esperado: .sav de 128 KiB.");
+  // Resultado do seletor que chegou antes de o jogo estar pronto (Activity recriada).
+  private int pendingRequest;
+  private android.net.Uri pendingUri;
+  private void deliver(int request, android.net.Uri source) {
+    if (request == ROM && !ready && romView != null) {
+      pendingUri = null;
+      receiveRom(source);
+    } else if (request == IMPORT && ready && pad != null) {
+      pendingUri = null;
+      receiveSave(source);
+    } else {
+      pendingRequest = request;
+      pendingUri = source;
+    }
+  }
+  private void deliverPending() {
+    if (pendingUri != null)
+      deliver(pendingRequest, pendingUri);
+  }
+  private File previousSave() {
+    return new File(getFilesDir(), "campanha.anterior.sav");
+  }
+  private void importMenu() {
+    if (!previousSave().exists()) {
+      pick(IMPORT);
       return;
     }
     pauseGame();
     dialog(new AlertDialog.Builder(this)
+               .setTitle("Importar save")
+               .setItems(new String[] {"Escolher arquivo .sav", "Restaurar save anterior à importação"},
+                   (d, i) -> {
+                     if (i == 0)
+                       pick(IMPORT);
+                     else
+                       receiveSave(android.net.Uri.fromFile(previousSave()));
+                   }));
+  }
+  private void receiveSave(android.net.Uri source) {
+    new Thread(() -> {
+      byte[] data = null;
+      try (InputStream raw = getContentResolver().openInputStream(source)) {
+        if (raw != null)
+          data = SaveFile.read(raw);
+      } catch (IOException | SecurityException e) {
+        android.util.Log.w("FireRed", "Save", e);
+      }
+      final byte[] found = data;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed() || pad == null)
+          return;
+        if (found == null)
+          toast("Este arquivo não é um save da FireRed. Nada foi alterado.");
+        else
+          confirmSave(found);
+      });
+    }).start();
+  }
+  private void confirmSave(byte[] data) {
+    if (current != null)
+      current.dismiss();
+    pauseGame();
+    dialog(new AlertDialog.Builder(this)
                .setTitle("Importar save?")
                .setMessage("O save atual do app será substituído e o jogo voltará à tela inicial. "
-                   + "Os espaços de estado não mudam.")
+                   + "Os espaços de estado não mudam. Dá para desfazer em Importar save.")
                .setPositiveButton("Importar",
                    (d, i) -> {
-                     // Guarda o anterior em campanha.anterior.sav.
-                     try (OutputStream out =
-                              new FileOutputStream(new File(getFilesDir(), "campanha.anterior.sav"))) {
-                       out.write(saved);
-                     } catch (IOException e) {
-                       toast("Sem espaço para guardar o save atual. Nada foi alterado.");
-                       return;
+                     // Só um save verdadeiro substitui a cópia guardada.
+                     if (SaveFile.valid(saved)) {
+                       AtomicFile copy = new AtomicFile(previousSave());
+                       FileOutputStream out = null;
+                       try {
+                         out = copy.startWrite();
+                         out.write(saved);
+                         copy.finishWrite(out);
+                       } catch (IOException e) {
+                         copy.failWrite(out);
+                         toast("Sem espaço para guardar o save atual. Nada foi alterado.");
+                         return;
+                       }
                      }
                      if (replaceSave(data)) {
                        persist();
@@ -226,12 +284,8 @@ public class Campaign extends Activity {
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
     if (result == RESULT_OK && data != null && data.getData() != null) {
-      if (request == ROM && romView != null && !ready) {
-        receiveRom(data.getData());
-        return;
-      }
-      if (request == IMPORT && ready && pad != null) {
-        receiveSave(data.getData());
+      if (request == ROM || request == IMPORT) {
+        deliver(request, data.getData());
         return;
       }
     }
@@ -322,7 +376,7 @@ public class Campaign extends Activity {
                      if (i == 4)
                        exportSave();
                      if (i == 5)
-                       pick(IMPORT);
+                       importMenu();
                      if (i == 6)
                        startActivity(new Intent(this, Main.class));
                      if (i == 7)
@@ -568,22 +622,29 @@ public class Campaign extends Activity {
         colors[i] = colors[i] & 0xffffff | (kinds[i] >> 5 & 7) << 24;
       return colors;
     }
-    int missing;
-    // Atlases follow the tilesets of the current map. They load once and stay
-    // in a small native cache.
+    int missing, loading;
+    // Atlases follow the tilesets of the current map. They are decoded in the
+    // background and stay in a small native cache. Until one is ready the
+    // original picture is shown.
     boolean loadTiles() {
-      for (int i = 0, need; i < 2 && (need = fieldNeeds()) != 0; i++) {
-        if (need == missing) return false;
+      int need = fieldNeeds();
+      if (need == 0) return true;
+      if (need == missing || loading != 0) return false;
+      loading = need;
+      new Thread(() -> {
+        int[] tiles = null;
         try {
-          if (!fieldTiles(need, readTiles(String.format(java.util.Locale.ROOT, "%08x", need))))
-            throw new IOException();
-        } catch (IOException | OutOfMemoryError ex) {
+          tiles = readTiles(String.format(java.util.Locale.ROOT, "%08x", need));
+        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
           android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(need), ex);
-          missing = need;
-          return false;
         }
-      }
-      return true;
+        final int[] result = tiles;
+        runOnUiThread(() -> {
+          loading = 0;
+          if (result == null || !fieldTiles(need, result)) missing = need;
+        });
+      }).start();
+      return false;
     }
     void loadField() throws IOException {
       fieldArt(readColors("materials.png"), false);
