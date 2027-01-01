@@ -1,21 +1,26 @@
-# Pallet v0.2
+# Build Linux x86_64
 
-Exploração de cinco mapas com direcional e A para seguir na direção atual. Entre pelas portas e saia pelos tapetes. A posição é salva ao pausar. A versão distribuída usa a chave da v0.1. Builds locais usam chave temporária a menos que SIGN_KEY indique um keystore de teste compatível.
+Requer Bash, GCC, Make, CMake 3.30, JDK 21, zip e Git. Extraia em /tmp/build o Android Build Tools 35 (diretório android-15), SDK Platform 35 (android-35/android.jar), NDK r27c (android-ndk-r27c) e Eclipse ECJ 3.38.0 como ecj.jar. Use ambiente de build isolado com diretórios temporários livres. A ROM local deve ter SHA-1 51ab6d001412cdc3d6da16fb824ab8084123b1dd.
 
+Execute a partir da raiz do repositório.
 
-## Compilação no Linux x86_64
+~~~sh
+git clone --depth 1 --branch 0.10.5 https://github.com/mgba-emu/mgba /tmp/mgba
+git -C /tmp/mgba apply "$PWD/core.patch"
+cp native/*.h /tmp/mgba/src/platform/libretro/
+bash core.sh arm -DCMAKE_TOOLCHAIN_FILE=/tmp/build/android-ndk-r27c/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=24 -DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384
+bash build.sh "/caminho/jogo.gba"
+~~~
 
-Use Java 21, zip, Bash e as ferramentas abaixo extraídas em TOOLS_DIR (padrão /tmp/build).
+FireRed.apk inclui a ROM local. Não publique o arquivo. O script gera chave de depuração temporária. Para atualizar uma instalação de desenvolvimento use a mesma chave local com SIGN_KEY apontando para um caminho absoluto de keystore de teste com senha android. Não use uma chave de produção.
 
-- Android Build Tools 35 (build-tools_r35_linux.zip extraído em android-15)
-- Android SDK Platform 35 (android-35/android.jar)
-- NDK r27c (android-ndk-r27c)
-- Eclipse ECJ 3.38.0 como ecj.jar
+## Testes locais
 
-Na raiz do código, execute:
+~~~sh
+git clone https://github.com/pret/pokefirered /tmp/fire
+git -C /tmp/fire checkout ce6406d8c2eaf46d543c8a2606de0c3cb1951982
+bash core.sh linux
+bash test.sh "/caminho/jogo.gba" /tmp/fire
+~~~
 
-    g++ -std=c++17 native/dialog.cpp -o /tmp/dialog
-    /tmp/dialog "/caminho/rom.gba"
-    bash build.sh "/caminho/rom.gba"
-
-O resultado será FireRed.apk. O teste de diálogo acima é da versão anterior. Para testar a renderização execute g++ native/world.cpp -o /tmp/world e depois /tmp/world 0 < jogo.gba > cena.bgra. Os primeiros 384×320 pixels são o mapa e o restante são sprites. IDs de mapa de 0 a 4. Use apenas a ROM original enviada, verificada no build.
+O replay começa com Flash limpa e deve terminar com scene=14 layout=82e7790. Ao editar os cabeçalhos, repita a cópia e recompile os núcleos.

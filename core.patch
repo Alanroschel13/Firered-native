@@ -1,0 +1,59 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 4cad4b8..34ef3de 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -964,7 +964,7 @@ if(BUILD_LIBRETRO)
+ 	file(GLOB RETRO_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/libretro/*.c)
+ 	add_library(${BINARY_NAME}_libretro SHARED ${CORE_SRC} ${RETRO_SRC})
+ 	add_dependencies(${BINARY_NAME}_libretro ${BINARY_NAME}-version-info)
+-	set_target_properties(${BINARY_NAME}_libretro PROPERTIES PREFIX "" COMPILE_DEFINITIONS "__LIBRETRO__;COLOR_16_BIT;COLOR_5_6_5;DISABLE_THREADING;MGBA_STANDALONE;${OS_DEFINES};${FUNCTION_DEFINES};MINIMAL_CORE=2")
++	set_target_properties(${BINARY_NAME}_libretro PROPERTIES PREFIX "lib" COMPILE_DEFINITIONS "__LIBRETRO__;COLOR_16_BIT;COLOR_5_6_5;DISABLE_THREADING;MGBA_STANDALONE;${OS_DEFINES};${FUNCTION_DEFINES};MINIMAL_CORE=2")
+ 	target_link_libraries(${BINARY_NAME}_libretro ${OS_LIB})
+ 	if(MSVC)
+ 		install(TARGETS ${BINARY_NAME}_libretro RUNTIME DESTINATION ${LIBRETRO_LIBDIR} COMPONENT ${BINARY_NAME}_libretro)
+diff --git a/src/gba/renderers/software-mode0.c b/src/gba/renderers/software-mode0.c
+index 2090323..26af5e6 100644
+--- a/src/gba/renderers/software-mode0.c
++++ b/src/gba/renderers/software-mode0.c
+@@ -495,6 +495,11 @@
+ 	}
+ 
+ void GBAVideoSoftwareRendererDrawBackgroundMode0(struct GBAVideoSoftwareRenderer* renderer, struct GBAVideoSoftwareBackground* background, int y) {
++    extern int biome; extern uint16_t surface[160][240];
++    if(biome>=0 && background==&renderer->bg[3] && background->screenBase==0xd000 && background->charBase==0x8000){
++        for(int x=renderer->start;x<renderer->end;x++){uint32_t cur=renderer->row[x];if(IS_WRITABLE(cur))_compositeBlendNoObjwin(renderer,renderer->row+x,surface[y][x]|background->flags,cur);}
++        return;
++    }
+ 	int inX = (renderer->start + background->x - background->offsetX) & 0x1FF;
+ 	int length = renderer->end - renderer->start;
+ 	if (background->mosaic) {
+diff --git a/src/gba/renderers/video-software.c b/src/gba/renderers/video-software.c
+index ef82fec..64cc392 100644
+--- a/src/gba/renderers/video-software.c
++++ b/src/gba/renderers/video-software.c
+@@ -514,6 +514,7 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+ 		softwareRenderer->nextY = y + 1;
+ 	}
+ 
++    extern int biome;
+ 	bool dirty = softwareRenderer->scanlineDirty[y >> 5] & (1U << (y & 0x1F));
+ 	if (memcmp(softwareRenderer->nextIo, softwareRenderer->cache[y].io, sizeof(softwareRenderer->nextIo))) {
+ 		memcpy(softwareRenderer->cache[y].io, softwareRenderer->nextIo, sizeof(softwareRenderer->nextIo));
+@@ -533,7 +534,7 @@ static void GBAVideoSoftwareRendererDrawScanline(struct GBAVideoRenderer* render
+ 	softwareRenderer->cache[y].scale[1][0] = softwareRenderer->bg[3].sx;
+ 	softwareRenderer->cache[y].scale[1][1] = softwareRenderer->bg[3].sy;
+ 
+-	if (!dirty) {
++	if (!dirty && biome < 0) {
+ 		if (GBARegisterDISPCNTGetMode(softwareRenderer->dispcnt) != 0) {
+ 			if (softwareRenderer->bg[2].enabled == ENABLED_MAX) {
+ 				softwareRenderer->bg[2].sx += softwareRenderer->bg[2].dmx;
+diff --git a/src/platform/libretro/libretro.c b/src/platform/libretro/libretro.c
+index db7f003..b7c5e2e 100644
+--- a/src/platform/libretro/libretro.c
++++ b/src/platform/libretro/libretro.c
+@@ -1414,3 +1414,4 @@ static int32_t _readGyroZ(struct mRotationSource* source) {
+ 	UNUSED(source);
+ 	return gyroZ;
+ }
++#include "bridge.h"

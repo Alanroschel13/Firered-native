@@ -1,15 +1,30 @@
-# FireRed PT-BR em Android ARM64
+# Firered-native
 
-Referência analisada em https://github.com/pret/pokefirered/tree/ce6406d
+Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
-Execute `python3 tools/rom.py "arquivo.gba"` com Python 3. O teste conta padrões binários, não diálogos únicos. A barra vertical representa quebra de linha. F4 parece representar ã em vez do ä de charmap.txt. Confirmar visualmente na fonte e verificar outros acentos antes da conversão.
+## Versão 0.3
 
-## Plano de integração
+A campanha abre com o núcleo mGBA 0.10.5 compilado para ARM64. O código de jogo da campanha roda sob emulação. O botão Pallet nativa abre o protótipo independente em C++ da versão 0.2. Voltar retorna à campanha. As duas posições são independentes.
 
-1. Seguir INSTALL.md da referência e executar `make compare_firered_rev1`. Conferir o SHA-1 inglês dd5945db9b930750cb39d00c84da8571feebf417. A ROM enviada tem SHA-1 51ab6d001412cdc3d6da16fb824ab8084123b1dd. A revisão do cabeçalho é uma pista. Comparar código e tabelas antes de assumir offsets iguais.
-2. Usar símbolos do ELF inglês para localizar scripts e seguir referências na tradução. Começar pelo texto em 0x1730ae, que pode estar no meio de uma mensagem. Identificar o início real e o script que o exibe. Preservar comandos, variáveis, paginação e terminadores. Validar a largura das linhas com a fonte traduzida.
-3. Em src/script.c e src/scrcmd.c, separar endereços GBA de 32 bits dos ponteiros nativos. Resolver dados por região e limites, funções por tabela explícita. Nunca executar endereços da ROM diretamente.
-4. Isolar em src/main.c a leitura de teclas, interrupções, DMA, vídeo e áudio. Começar com uma janela SDL e um diálogo real acionado pelo script. Conferir caracteres, quebra e avanço com A. Só depois ligar ao NDK arm64-v8a e testar toque e retomada.
-5. Para saves, preservar os setores e os dois slots de include/save.h. Testar ida e volta com cópia de um save de 128 KiB. Verificar checksums e carregamento após reinício.
+Use START e o menu de salvar do jogo para gravar a campanha. A aplicação persiste a memória Flash de 128 KiB em campanha.sav no armazenamento privado a cada três segundos e ao pausar. Desinstalar o app apaga os dados locais. A mudança para o segundo plano não cria um ponto de restauração da sessão.
 
-Apenas a inspeção binária foi executada. O pacote não contém a ROM nem o código do jogo.
+Toque em Cenários para alternar entre o visual do GBA e as ilustrações em perspectiva. O renderizador identifica o mapa pela estrutura em 0x02036E18 e a camada BG3 pela tabela de blocos em VRAM. A substituição mantém sprites e interface. A vegetação é animada por grupos de lâminas com fases distintas e a água por deslocamento horizontal.
+
+| Arquivo | Locais |
+| --- | --- |
+| places.png | Ginásio de Brock e Floresta de Viridian |
+| gyms.png | Cerulean, Vermilion, Celadon, Fuchsia, Saffron, Cinnabar, Viridian e laboratório de Carvalho |
+| scenes.png | Fundos por terreno para rotas, mar, cavernas, areia e interiores |
+
+As ilustrações são 2D. O enquadramento reserva o primeiro plano ao jogador e a faixa superior ao adversário. O ponto de vista é fixo por local. Os demais locais compartilham fundos por terreno. Transições, escurecimentos e alguns ataques podem diferir do visual original.
+
+## Testes e limites
+
+Teste de Linux com entradas reproduzíveis desde a inicialização até a batalha do rival no laboratório. O teste de renderização injeta dados de mapa para dez locais e compara 38.400 pixels por quadro com uma superfície de teste. Faltam testes no aparelho desta versão, validação de saves após reinício no Android e uma campanha até os créditos. A recompilação nativa integral segue em aberto.
+
+## Referências e fontes
+
+- [Instruções de compilação](BUILD.md) e [análise inicial da tradução](ANALISE.md).
+- [mGBA 0.10.5](https://github.com/mgba-emu/mgba/tree/26b7884bc25a5933960f3cdcd98bac1ae14d42e2). Código modificado disponível pelo patch core.patch e pelos cabeçalhos em native. As alterações nesses arquivos do núcleo seguem a [MPL 2.0](LICENSE-mGBA).
+- [pret/pokefirered](https://github.com/pret/pokefirered/tree/ce6406d8c2eaf46d543c8a2606de0c3cb1951982) para entender layouts, eventos e camadas gráficas.
+- [Eidos](https://github.com/Project-Holon/eidos/blob/c5019e6/docs/battle-backdrop.md) como referência de enquadramento por local. Nenhum código ou modelo do projeto foi incorporado.

@@ -1,0 +1,51 @@
+#include "scene.h"
+static int buttons;
+uint16_t frame565[160*240];
+static int16_t pcm[8192];
+static int used;
+static bool envFn(unsigned cmd,void* val){return cmd==RETRO_ENVIRONMENT_SET_PIXEL_FORMAT;}
+static void pollFn(void){}
+static int16_t keyFn(unsigned port,unsigned dev,unsigned index,unsigned id){return id<16?((buttons>>id)&1):0;}
+static void videoFn(const void* buf,unsigned w,unsigned h,size_t pitch){
+ if(buf&&w==240&&h==160)for(int y=0;y<160;y++)memcpy(frame565+y*240,(const char*)buf+y*pitch,480);
+}
+static size_t soundFn(const int16_t* buf,size_t n){
+ if(used+2*n<=8192){memcpy(pcm+used,buf,n*4);used+=n*2;}return n;
+}
+int beginGame(const void* romBuf){
+ retro_set_environment(envFn);retro_set_video_refresh(videoFn);retro_set_audio_sample_batch(soundFn);
+ retro_set_input_poll(pollFn);retro_set_input_state(keyFn);retro_init();
+ struct retro_game_info info={.data=romBuf,.size=16777216};
+ return retro_load_game(&info);
+}
+int playFrame(int input){
+ buttons=input;used=0;
+ struct GBA* machine=core->board;
+ if(!(animFrame%3)){
+  biome=enabledScene&&((machine->memory.io[7]>>8)&31)==26?detect((const unsigned char*)machine->video.vram,machine->memory.wram):-1;
+  if(biome>=0)paintScene(biome,animFrame);
+ }
+ animFrame++;retro_run();return biome;
+}
+#ifdef __ANDROID__
+#include <jni.h>
+JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_boot(JNIEnv* e,jclass cls,jbyteArray bytes,jshortArray art,jbyteArray save){
+ jbyte* src=(*e)->GetByteArrayElements(e,bytes,NULL);
+ if(!src)return 0;
+ int ok=beginGame(src);
+ (*e)->ReleaseByteArrayElements(e,bytes,src,JNI_ABORT);
+ if(!ok)return 0;
+ (*e)->GetShortArrayRegion(e,art,0,15*38400,(jshort*)atlas);
+ if(save)(*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
+ return 1;
+}
+JNIEXPORT jint JNICALL Java_br_firered_Campaign_step(JNIEnv* e,jclass cls,jint keys,jshortArray video,jshortArray audio,jboolean fancy){
+ enabledScene=fancy;playFrame(keys);
+ (*e)->SetShortArrayRegion(e,video,0,38400,(jshort*)frame565);
+ (*e)->SetShortArrayRegion(e,audio,0,used,pcm);return used;
+}
+JNIEXPORT void JNICALL Java_br_firered_Campaign_backup(JNIEnv* e,jclass cls,jbyteArray bytes){
+ (*e)->SetByteArrayRegion(e,bytes,0,131072,(jbyte*)savedata);
+}
+#endif
+#include "probe.h"
