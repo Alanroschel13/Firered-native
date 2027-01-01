@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.9
+
+O exterior em **Menu → Explorar Pallet HD • prévia** usa a [arte aprovada](docs/pallet-conceito.png) e uma [folha de nove poses](hd/trainer.png). O botão abaixo do direcional troca o visual. A campanha permanece separada.
+
 ## Versão 0.8
 
 Abra **Menu → Explorar Pallet HD • prévia** para testar o exterior em 2,5D. A exploração é separada da campanha. Veja [proposta, entrega e próximos passos](CONTINUIDADE.md).

@@ -1,8 +1,14 @@
 # Continuidade do FireRed PT-BR HD
 
-## Revisão artística após a 0.8
+## Versão 0.9 — direção aprovada
 
-O estilo 3D da prévia foi rejeitado. A prioridade é reconhecer FireRed à primeira vista. Preservar câmera, silhueta do treinador, caminhos verde-menta, árvores em camadas e proporções do mapa. Refinar detalhes com contornos nítidos e sombras curtas. [Conceito de Pallet em avaliação](docs/pallet-conceito.png). A imagem inclui o treinador e serve apenas de referência. Validar a direção antes de produzir camadas separadas ou seguir o plano técnico anterior.
+A prioridade é reconhecer FireRed à primeira vista. Preservar a câmera, os caminhos verde-menta, as árvores em camadas, as proporções do mapa e os contornos do treinador.
+
+Em **Menu → Explorar Pallet HD • prévia**, o exterior usa o [conceito aprovado](docs/pallet-conceito.png) de 1374 × 1145. O build inclui a imagem sem conversão. Main.Game.landscape cobre o treinador fixo com um trecho do caminho e desenha o [atlas independente](hd/trainer.png) de 1254 × 1254 em nove poses. O movimento lateral direito usa espelhamento. Ao alterar a arte, revisar recortes, âncoras dos pés, cobertura do caminho e posições das portas.
+
+A prévia continua separada da história. Próximo passo após validar o exterior no aparelho é sincronizar a arte com o mapa e os atores da campanha. Usar a direção aprovada para os interiores. O plano anterior de modelos 3D fica arquivado. O material de Blender da 0.8 está em legacy08/ e fica fora do APK.
+
+## Histórico da 0.8
 
 ## Proposta
 
@@ -19,7 +25,7 @@ Na campanha, abra **Menu → Explorar Pallet HD • prévia**. Use o botão abai
 
 ## Como retomar
 
-Os modelos são procedurais. O arquivo editável é tools/pallet.py, que constrói as malhas, materiais, luz e câmeras. Os PNGs em hd/ já permitem compilar sem Blender. Para alterar a arte, execute na raiz com Blender 4.3 e Cycles em CPU.
+Os modelos são procedurais. O arquivo editável é tools/pallet.py, que constrói as malhas, materiais, luz e câmeras. Os PNGs originais em legacy08/ já permitem compilar sem Blender. Para alterar a arte, execute na raiz com Blender 4.3 e Cycles em CPU.
 
 ```sh
 blender -b --python-exit-code 1 -P tools/pallet.py -- town
@@ -28,7 +34,7 @@ blender -b --python-exit-code 1 -P tools/pallet.py -- hero
 
 Siga BUILD.md para montar o núcleo e assinar o APK com a mesma chave. Com JDK 11 ou superior, execute `java tests/CheckHD.java FireRed.apk`. O teste abre o APK e verifica dimensões, transparência e poses distintas. Mantenha a ROM, o APK, a chave e os saves fora do Git.
 
-## Próximo trabalho recomendado
+## Plano original da 0.8, substituído pela revisão acima
 
 1. Testar em Android ARM64. Caminhar das casas até o laboratório e o lago, atravessar cada porta, alternar HD e clássico, girar o aparelho e voltar à campanha. Conferir o uso de memória e a fluidez em 1× e 4×. Registrar modelo, resolução, tempo de quadro e eventuais problemas.
 2. Instrumentar a campanha em native/bridge.h. Identificar mapa, deslocamento da câmera, orientação, pose e coordenadas dos atores a cada quadro apresentado. Validar primeiro com uma sobreposição de diagnóstico durante um replay por Pallet. Preservar diálogos, transições e menus.

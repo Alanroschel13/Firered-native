@@ -28,7 +28,7 @@ def camera(x,y,z,w,h,px):
  s.render.resolution_x=int(px*w)
  s.render.resolution_y=int(px*h)
 def render(name):
- s.render.filepath=os.path.abspath('hd/'+name+'.png')
+ s.render.filepath=os.path.abspath('legacy08/'+name+'.png')
  b.ops.render.render(write_still=True)
 mats={}; meshes={}
 def obj(kind,c,x,y,z,w,d,h,rot=0):

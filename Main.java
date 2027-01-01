@@ -38,7 +38,9 @@ public class Main extends Activity {
     Bitmap map, hero;
     final Paint detail = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF area = new RectF();
-    final Bitmap[] poses = new Bitmap[9];
+    Bitmap trainer;
+    final Rect[] poses = new Rect[9];
+    final Rect pathTile = new Rect(621, 340, 701, 440);
     Bitmap town;
     boolean hd;
     Bitmap readArt(String name) throws IOException {
@@ -50,7 +52,14 @@ public class Main extends Activity {
     }
     void loadTown() {
       try {
-        for (int i = 0; i < poses.length; i++) poses[i] = readArt("walk" + i);
+        trainer = readArt("trainer");
+        int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
+        for (int i = 0; i < cells.length; i++) {
+          int column = cells[i] % 3, row = cells[i] / 3;
+          int center = 220 + 405 * column - (row == 2 ? 5 : 0);
+          int bottom = 346 + row * 418 + (column == 0 ? 0 : 8);
+          poses[i] = new Rect(center - 120, bottom - 306, center + 120, bottom + 8);
+        }
         town = readArt("pallet");
         hd = getPreferences(0).getBoolean("hd", true);
       } catch (IOException missing) {
@@ -63,6 +72,9 @@ public class Main extends Activity {
       c.translate(-Math.max(0, Math.min(144, px - 112)), -Math.max(0, Math.min(160, py - 72)));
       area.set(0, 0, 384, 320);
       c.drawBitmap(town, null, area, detail);
+      // Cover the concept's stationary trainer with the adjacent mint path.
+      area.set(621 * 384f / 1374, 450 * 320f / 1145, 701 * 384f / 1374, 550 * 320f / 1145);
+      c.drawBitmap(town, pathTile, area, detail);
       double phase = SystemClock.uptimeMillis() % 6000 * Math.PI / 3000;
       detail.setStrokeWidth(.54f);
       detail.setStrokeCap(Paint.Cap.ROUND);
@@ -91,9 +103,9 @@ public class Main extends Activity {
         lift = (float)Math.sin(t * Math.PI);
         if (t > .12f && t < .88f) pose = 3 + pose * 2 + steps % 2;
       }
-      area.set(-18, -31.5f - lift, 18, 4.5f - lift);
+      area.set(-10, -25.5f - lift, 10, .67f - lift);
       detail.setColor(Color.WHITE);
-      c.drawBitmap(poses[pose], null, area, detail);
+      c.drawBitmap(trainer, poses[pose], area, detail);
     }
     Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     int pending = -1;
