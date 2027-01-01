@@ -683,6 +683,18 @@ def hat(c, view, b):
 
 
 # ---------------------------------------------------------------- roupa
+def scarf(b, view, k, tails=False):
+    """Lenço no pescoço, com as pontas ao vento."""
+    side = view == 'left'
+    if side and tails:                 # pontas ao vento
+        b.shape(curve([(390, 352, .08), (440, 336, -.08), (488, 342, 0), (474, 360, 0), (484, 374, .08), (436, 366, -.08), (392, 368, 0)]), k, 4)
+        b.shape(curve([(388, 362, .06), (428, 380, -.1), (468, 392, 0), (452, 404, 0), (454, 420, .1), (412, 404, -.05), (384, 374, 0)]), k, 4)
+    elif view == 'up' and tails:
+        b.shape(curve([(352, 360, -.05), (322, 420, 0), (340, 418, 0), (352, 432, -.05), (372, 364, 0)]), k, 4)
+        b.shape(curve([(350, 364, -.05), (376, 444, 0), (386, 430, 0), (402, 432, -.05), (372, 360, 0)]), k, 4)
+    b.shape(curve([(302, 344, -.1), (400, 344, .1), (396, 368, .1), (306, 368, .1)] if side else [(302, 342, -.12), (418, 342, .1), (408, 372, .12), (312, 372, .1)]), k, 4)
+
+
 def torso(c, view, b):
     """Tronco de y=345 a y=466, da largura do colete da folha."""
     top, skin = c['top'], c.get('skin', SKIN)
@@ -710,6 +722,8 @@ def torso(c, view, b):
             for s in (-1, 1) if front else (1,):
                 x = 360 if front else 290
                 b.shape(curve([(x + s * 30, 346, 0), (x + s * 48, 350, 0), (x + s * 46, 384, 0), (x + s * 20, 402, 0)]), w, 3.4, .4, clip=clip, pen=d)
+    if c.get('yoke'):                      # ombros de outra cor
+        b.shape(curve([(270, 340, 0), (450, 340, 0), (450, 388, .03), (270, 388, 0)]), c['yoke'], 3.4, .5, clip=clip, pen=d)
     if c.get('stripe'):
         b.shape(curve([(270, 408, -.03), (450, 408, 0), (450, 426, .03), (270, 426, 0)]), c['stripe'], 3, .6, clip=clip)
     if top == skin:                        # sem camisa
@@ -753,8 +767,7 @@ def torso(c, view, b):
         else:
             b.shape(curve([(306, 344, 0), (398, 344, 0), (400, 376, 0), (340, 372, 0), (306, 388, 0)]), k, 3.6, .5)
     if c.get('scarf'):
-        k = c['scarf']
-        b.shape(curve([(302, 344, -.1), (400, 344, .1), (396, 368, .1), (306, 368, .1)] if side else [(302, 342, -.12), (418, 342, .1), (408, 372, .12), (312, 372, .1)]), k, 4)
+        scarf(b, view, c['scarf'])
     if c.get('bow') and view != 'up':
         x = 360 if front else 304
         for s in (-1, 1):
@@ -1059,8 +1072,10 @@ PIVOT = (272 - 160, 362 - OY)
 
 class Hero(Walker):
     """O principal com as peças originais da folha, para as poses especiais."""
-    def __init__(self, view):
-        self.c, self.view = {}, view
+    def __init__(self, view, who=None, c=None):
+        self.c, self.view = c or {}, view
+        if who:
+            return self.sheet(who)
         self.p = p = hero.Side() if view == 'left' else hero.Front(view)
         none = np.zeros((H, W, 4), np.float32)
         self.under, self.skirt, self.wide, self.short = None, None, 1, 1
@@ -1076,6 +1091,16 @@ class Hero(Walker):
             self.hips = b.a
         else:
             self.hips = move(p.hips)
+
+    def sheet(self, who):
+        """Personagem com folha própria (sheets.py)."""
+        import sheets
+        view = self.view
+        self.p = p = sheets.SheetSide(who) if view == 'left' else sheets.SheetFront(view, who)
+        none = np.zeros((H, W, 4), np.float32)
+        self.under, self.skirt, self.wide, self.short = None, None, 1, 1
+        self.head, self.torso = none, move(p.core)
+        self.hips = none if view == 'left' else move(p.hips)
 
 
 def wheel(b, x, y, rx, ry, a, spokes=True):
@@ -1206,4 +1231,9 @@ def walkers(name):
     views = ('down', 'up', 'left')
     if name == 'Red':
         return {v: Hero(v) for v in views}
+    import sheets
+    if name in sheets.WHO:
+        return {v: Hero(v, sheets.WHO[name], {'scale': 1}) for v in views}
+    if name in sheets.LEADERS:
+        return dict({v: sheets.rear(name, CAST[name], v) for v in ('up', 'left')}, down=sheets.Leader(name, CAST[name]))
     return {v: Walker(CAST[name] if name != 'SittingBoy' else dict(CAST[name], seat=True), v) for v in views}

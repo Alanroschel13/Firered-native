@@ -77,6 +77,9 @@ def render(name):
     sheet = Image.new('RGBA', (8 * w, -(-len(todo) // 8) * h))
     if name == 'Red':
         cells = hero.frames()
+    elif name == 'Green':
+        import sheets
+        cells = hero.frames(list(sheets.views(name).values()))
     else:
         who = npc.walkers(who)
         cells = (npc.frame(who, c, t, big) for t in todo)

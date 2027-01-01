@@ -1,5 +1,11 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.15 — personagens principais com folha própria
+
+- `tools/sheets.py` corta `docs/folha-gary|leaf|misty|oak.jpg`. O esqueleto coincide com o da folha do principal, então `hero.Front` e `hero.Side` animam os quatro; só mudam os contornos de tronco, barra e braços. A Green usa os braços da Misty com a pulseira escurecida, pois na folha dela o cabelo e a bolsa os cobrem.
+- `sheets.leader` leva a frente dos líderes (`docs/folha-lideres.jpg`) às proporções do elenco: cabeça ampliada e corpo encurtado numa única deformação contínua.
+- `sheets.rear` faz costas e perfil dos líderes: folha do Blue recolorida (Brock, Surge, Koga), folha do professor (Blaine, Giovanni) ou roupa de `npc.Walker` com cabelo das folhas (Erika, Sabrina). Se chegar uma folha de nove poses de um líder, basta acrescentar os cortes em `CORE` e o nome em `WHO`.
+
 ## Versão 0.14 — NPCs sobre a folha do principal
 
 - `tools/npc.py` monta cada NPC com os braços, as pernas, o rosto e o boné da folha, recoloridos sem perder a sombra. Cabelo, chapéus e roupas são desenhados por curvas, com o mesmo contorno. As coordenadas são as da folha.

@@ -1,4 +1,7 @@
-"""Personagem principal animado a partir de docs/referencia-personagem.jpg.
+"""Personagens animados a partir das folhas em docs/.
+
+red: referencia-personagem.jpg; os demais (gary, leaf, misty, oak): folha-*.jpg,
+com a mesma diagramação e cortes em sheets.py.
 
 A folha tem três vistas (frente, costas, perfil) com uma pose parada e duas
 passadas. Braços, pernas e tronco são recortados e movidos como um boneco.
@@ -11,14 +14,14 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import binary_erosion, gaussian_filter, label
 
-SHEET = Path(__file__).resolve().parent.parent / 'docs/referencia-personagem.jpg'
+DOCS = Path(__file__).resolve().parent.parent / 'docs'
 SCALE = .2077            # folha -> célula (4 pixels por pixel do GBA)
 # vista: centro x, linha dos pés, deslocamento x da folha da passada
 VIEW = dict(down=(360, 553, 662), up=(360, 1242, 662), left=(372, 1924, 660))
 
 
-def load():
-    a = np.array(Image.open(SHEET).convert('RGB')).astype(np.float32)
+def load(who='red'):
+    a = np.array(Image.open(DOCS / ('referencia-personagem.jpg' if who == 'red' else f'folha-{who}.jpg')).convert('RGB')).astype(np.float32)
     lo, hi = a.min(-1), a.max(-1)
     l, _ = label((lo > 150) & (hi - lo < 34))
     bg = l == l[0, 0]
@@ -35,24 +38,29 @@ def load():
     return np.dstack([a, alpha * 255])
 
 
-ART = None
+ART = {}
+STEP = (0, None, 1325)     # segunda passada; a primeira vem de VIEW
 
 
-def piece(view, pts, step=False, cut=()):
+def art(who):
+    if who not in ART:
+        ART[who] = load(who)
+    return ART[who]
+
+
+def piece(view, pts, step=0, cut=(), who='red'):
     """Recorte (em coordenadas da pose parada) num quadro de 400x560."""
-    global ART
-    if ART is None:
-        ART = load()
+    src = art(who)
     cx, foot, dx = VIEW[view]
-    dx = dx if step else 0
-    m = Image.new('L', (ART.shape[1], ART.shape[0]))
+    dx = dx if step == 1 else STEP[step]
+    m = Image.new('L', (src.shape[1], src.shape[0]))
     d = ImageDraw.Draw(m)
     d.polygon([(x + dx, y) for x, y in pts], fill=255)
     for c in cut:
         d.polygon([(x + dx, y) for x, y in c], fill=0)
     x0, y0 = cx - 200 + dx, foot - 500
     box = (slice(y0, y0 + 560), slice(x0, x0 + 400))
-    out = ART[box].copy()
+    out = src[box].copy()
     out[..., 3] *= np.array(m)[box] / 255
     return out
 
@@ -100,23 +108,23 @@ class Front:
             self.core = piece(view, [(150, 60), (570, 60), (570, 345), (446, 346), (434, 352), (432, 380), (436, 418), (437, 447), (400, 464), (360, 467), (320, 464), (282, 447), (284, 418), (288, 380), (286, 352), (274, 346), (150, 345)])
             self.hips = piece(view, [(283, 440), (437, 440), (437, 474), (366, 486), (354, 486), (283, 474)])
             leg = piece(view, [(283, 440), (360, 455), (354, 484), (346, 492), (345, 555), (338, 570), (262, 570), (262, 500), (280, 495)])
-            far = flip(piece(view, [(360, 455), (437, 440), (440, 480), (436, 535), (392, 535), (366, 508), (362, 486)], True))
-            near = piece(view, [(280, 440), (362, 455), (358, 484), (355, 512), (355, 540), (352, 562), (342, 568), (296, 568), (276, 545), (276, 505)], True)
+            far = flip(piece(view, [(360, 455), (437, 440), (440, 480), (436, 535), (392, 535), (366, 508), (362, 486)], 1))
+            near = piece(view, [(280, 440), (362, 455), (358, 484), (355, 512), (355, 540), (352, 562), (342, 568), (296, 568), (276, 545), (276, 505)], 1)
             arm = piece(view, [(222, 345), (270, 343), (286, 352), (288, 380), (284, 422), (274, 424), (274, 456), (222, 460)])
-            afore = piece(view, [(215, 345), (264, 346), (280, 352), (284, 372), (279, 392), (284, 402), (284, 436), (268, 446), (215, 446)], True)
-            aback = flip(piece(view, [(441, 346), (452, 343), (500, 350), (500, 446), (456, 446), (438, 400)], True))
+            afore = piece(view, [(215, 345), (264, 346), (280, 352), (284, 372), (279, 392), (284, 402), (284, 436), (268, 446), (215, 446)], 1)
+            aback = flip(piece(view, [(441, 346), (452, 343), (500, 350), (500, 446), (456, 446), (438, 400)], 1))
             self.y = (553, 566, 530)
         else:
             self.core = piece(view, [(150, 760), (570, 760), (570, 1018), (440, 1022), (426, 1036), (425, 1060), (438, 1100), (439, 1142), (400, 1160), (360, 1163), (320, 1160), (280, 1142), (281, 1100), (292, 1060), (291, 1036), (282, 1022), (150, 1018)])
             self.hips = piece(view, [(282, 1140), (438, 1140), (437, 1164), (366, 1176), (354, 1176), (283, 1164)])
             leg = piece(view, [(281, 1140), (360, 1155), (354, 1176), (346, 1190), (346, 1236), (340, 1250), (266, 1250), (266, 1194), (279, 1188)])
-            far = piece(view, [(270, 1140), (360, 1155), (354, 1174), (344, 1190), (340, 1221), (322, 1224), (270, 1214)], True)
-            near = flip(piece(view, [(360, 1155), (438, 1140), (440, 1188), (432, 1206), (432, 1250), (424, 1259), (380, 1259), (354, 1246), (352, 1212), (362, 1180)], True))
+            far = piece(view, [(270, 1140), (360, 1155), (354, 1174), (344, 1190), (340, 1221), (322, 1224), (270, 1214)], 1)
+            near = flip(piece(view, [(360, 1155), (438, 1140), (440, 1188), (432, 1206), (432, 1250), (424, 1259), (380, 1259), (354, 1246), (352, 1212), (362, 1180)], 1))
             # de costas a sola aparece na perna que fica para trás
             near, far = far, near
             arm = piece(view, [(222, 1022), (282, 1022), (291, 1036), (292, 1060), (286, 1096), (276, 1104), (276, 1142), (222, 1146)])
-            afore = flip(piece(view, [(430, 1036), (442, 1022), (500, 1024), (500, 1130), (450, 1126), (431, 1092)], True))
-            aback = piece(view, [(215, 1022), (282, 1022), (291, 1036), (291, 1062), (284, 1090), (284, 1130), (215, 1130)], True)
+            afore = flip(piece(view, [(430, 1036), (442, 1022), (500, 1024), (500, 1130), (450, 1126), (431, 1092)], 1))
+            aback = piece(view, [(215, 1022), (282, 1022), (291, 1036), (291, 1062), (284, 1090), (284, 1130), (215, 1130)], 1)
             self.y = (1242, 1223, 1257)
         foot = VIEW[view][1]
         self.y = [v - foot + 500 for v in self.y]
@@ -165,10 +173,10 @@ class Side:
         self.core = core
         self.upper = piece(v, [(345, 1738), (352, 1728), (380, 1726), (396, 1738), (396, 1776), (391, 1784), (343, 1784), (342, 1776)])
         self.fore = piece(v, [(343, 1774), (392, 1774), (392, 1802), (388, 1832), (378, 1842), (354, 1843), (344, 1834), (341, 1814), (345, 1790)])
-        self.fist = piece(v, [(250, 1740), (300, 1740), (303, 1790), (250, 1800)], True)
+        self.fist = piece(v, [(250, 1740), (300, 1740), (303, 1790), (250, 1800)], 1)
         self.leg = (piece(v, [(312, 1822), (402, 1822), (402, 1926), (306, 1928), (306, 1897), (326, 1893)]),
-                    piece(v, [(300, 1822), (372, 1822), (372, 1840), (344, 1888), (328, 1924), (240, 1890), (240, 1850), (276, 1846)], True),
-                    piece(v, [(340, 1822), (392, 1832), (450, 1860), (452, 1890), (420, 1918), (380, 1918), (382, 1896), (352, 1872), (338, 1856)], True))
+                    piece(v, [(300, 1822), (372, 1822), (372, 1840), (344, 1888), (328, 1924), (240, 1890), (240, 1850), (276, 1846)], 1),
+                    piece(v, [(340, 1822), (392, 1832), (450, 1860), (452, 1890), (420, 1918), (380, 1918), (382, 1896), (352, 1872), (338, 1856)], 1))
         self.at = rel(v, [(356, 1834), (370, 1742), (368, 1780)])
 
     def limb(self, a):
@@ -209,9 +217,9 @@ def cell(im, w=96, h=144, foot=16):
     return Image.fromarray(np.dstack([rgb, a]).clip(0, 255).astype(np.uint8), 'RGBA')
 
 
-def frames():
+def frames(views=None):
     """Mesma ordem de people.tasks('Red')."""
-    views = [Front('down'), Front('up'), Side()]
+    views = views or [Front('down'), Front('up'), Side()]
     out, run = [], []
     for v in views:
         out.append(v.draw(0))

@@ -2,6 +2,11 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.15
+
+- **Blue, Green, Professor Carvalho e Misty usam as próprias folhas de arte** (`docs/folha-*.jpg`), parados e andando em quatro direções. A Green também corre, pedala, pesca e surfa com o desenho da folha.
+- **Brock, Lt. Surge, Erika, Koga, Sabrina, Blaine e Giovanni usam de frente a [folha dos líderes](docs/folha-lideres.jpg)**, com pose e acessórios. Costas e perfil, que a folha não traz, foram montados com a mesma arte recolorida.
+
 ## Versão 0.14
 
 - **Todos os personagens usam a mesma arte do principal.** Os NPCs e a protagonista têm o corpo, o rosto, o traço e a animação da [folha de referência](docs/referencia-personagem.jpg), com cabelo, chapéu e roupa próprios.
