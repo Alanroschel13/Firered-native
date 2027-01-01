@@ -152,6 +152,47 @@ public class Campaign {
     if (foeHP[0] != foeHP[4] || foeHP[1] >= foeHP[0] || foeHP[2] != 0 || foeHP[3] >= 17)
       throw new AssertionError("Cheat effect or reset");
     System.out.println("Opponent HP " + Arrays.toString(foeHP));
+    // Only the test copy has a duplicate starter in slot two.
+    final int ram = 0x21000, party = ram + 0x2429c;
+    byte[] pair = point.clone();
+    pair[ram + 0x24041] = 2;
+    System.arraycopy(pair, party, pair, party + 100, 100);
+    for (int mask : new int[]{0, 256, 512, 768}) {
+      if (!restore(pair)) throw new AssertionError("Pair restore");
+      setCheats(mask | 128);
+      for (int i = 0; i < 1550; ++i) {
+        step(i % 12 < 5 ? 256 : 0, frame, audio, false);
+        if (i == 380 || (mask == 768 && i == 990)) {
+          if (capture()[ram + 0x23d68] != ((mask & 512) == 0 ? 31 : 62))
+            throw new AssertionError("EXP amount " + mask);
+        }
+      }
+      byte[] result = capture();
+      int bench = party + 100;
+      boolean unchanged = Arrays.equals(Arrays.copyOfRange(pair, bench, bench + 80),
+          Arrays.copyOfRange(result, bench, bench + 80));
+      if (unchanged != ((mask & 256) == 0)) throw new AssertionError("EXP share " + mask);
+    }
+    if (!restore(pair)) throw new AssertionError("Throw restore");
+    setCheats(0);
+    for (int i = 0; i <= 20; i++) step(i % 12 < 5 ? 256 : 0, frame, audio, false);
+    // Dispatch handleballthrow instead of the first attack. Bypasses the bag UI.
+    byte[] turn = capture();
+    java.nio.ByteBuffer buf = java.nio.ByteBuffer.wrap(turn).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+    buf.putInt(ram + 0x23d8c, 0x081deabf);
+    buf.putShort(ram + 0x23d80, (short)4);
+    int[] scripts = {0x081deb1f, 0x081deace, 0x081deb4d};
+    for (int n = 0; n < scripts.length; n++) {
+      if (n == 2) turn[ram + 0x22b64] |= 8;
+      if (!restore(turn)) throw new AssertionError("Ball restore");
+      setCheats(n == 0 ? 0 : 1024);
+      step(0, frame, audio, false);
+      int script = java.nio.ByteBuffer.wrap(capture()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+          .getInt(ram + 0x23d8c);
+      if (script != scripts[n]) throw new AssertionError("Ball outcome " + n);
+    }
+    setCheats(0);
+    System.out.println("EXP, team EXP, wild catch and trainer block OK");
     short[] reference = null;
     for (int speed = 1; speed <= 4; speed++) {
       if (!restore(Files.readAllBytes(Paths.get(args[1] + ".state"))))

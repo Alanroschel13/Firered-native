@@ -246,14 +246,18 @@ public class Campaign extends Activity {
   }
   void cheatsMenu() {
     String[] names = {"Sem encontros aleatórios", "Turbo A", "Ataque máximo", "Defesa máxima",
-        "Velocidade máxima", "Precisão elevada", "Evasão elevada", "Dano extremo"};
+        "Velocidade máxima", "Precisão elevada", "Evasão elevada", "Dano extremo",
+        "EXP para toda a equipe", "EXP em dobro", "Captura 100%"};
     String[] details = {"Evita lutas ao caminhar e surfar. Treinadores continuam ativos.",
         "Segure A para repetir. Também confirma escolhas.",
         "Eleva o ataque físico e especial em batalha.",
         "Eleva a defesa física e especial em batalha.",
         "Aumenta a velocidade do Pokémon. Golpes prioritários ainda valem.",
         "Aumenta a chance de acertar golpes.", "Aumenta a chance de desviar de golpes.",
-        "Aumenta muito o dano. Desligue antes de tentar capturar."};
+        "Aumenta muito o dano. Desligue antes de tentar capturar.",
+        "Quem ficou no banco também recebe EXP. Exclui ovos, desmaiados e nível 100.",
+        "Dobra a EXP recebida. Funciona junto com a EXP para toda a equipe.",
+        "Garante a captura com qualquer bola em encontros que permitem capturar."};
     android.widget.ScrollView scroll = new android.widget.ScrollView(this);
     android.widget.LinearLayout list = new android.widget.LinearLayout(this);
     list.setOrientation(android.widget.LinearLayout.VERTICAL);

@@ -33,5 +33,23 @@ int main(void) {
     for(int n=0;n<20;n++) assert(cheatButtons(257)==((cheatMask&2)&&n%10>=4?1:257));
     cheatButtons(0);
   }
-  puts("256 cheat combinations OK");
+  // Active, healthy bench, egg, fainted, max level, empty.
+  for (int i = 0; i < 5; ++i) {
+    uint8_t *mon = ram + 0x2429c + 100*i;
+    mon[19] = i == 2 ? 6 : 2;
+    mon[84] = i == 4 ? 100 : 20;
+    mon[86] = i == 3 ? 0 : 12;
+  }
+  for (cheatMask = 0; cheatMask < 2048; ++cheatMask) {
+    int32_t regs[16] = {0x02023d68};
+    regs[4] = 1;
+    ram[0x23d68] = 31;
+    rewardHook(0x080221DC, regs, ram);
+    rewardHook(0x08022478, regs, ram);
+    rewardHook(0x0802DC18, regs, ram);
+    assert(regs[4] == ((cheatMask & TEAM_EXP) ? 3 : 1));
+    assert(readPair(ram + 0x23d68) == ((cheatMask & DOUBLE_EXP) ? 62 : 31));
+    assert(regs[6] == ((cheatMask & ALWAYS_CATCH) ? 255 : 0));
+  }
+  puts("256 frame combinations and 2048 reward combinations OK");
 }

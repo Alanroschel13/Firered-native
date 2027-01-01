@@ -11,6 +11,25 @@ index 4cad4b8..34ef3de 100644
  	target_link_libraries(${BINARY_NAME}_libretro ${OS_LIB})
  	if(MSVC)
  		install(TARGETS ${BINARY_NAME}_libretro RUNTIME DESTINATION ${LIBRETRO_LIBDIR} COMPONENT ${BINARY_NAME}_libretro)
+diff --git a/src/arm/arm.c b/src/arm/arm.c
+index 37dfe72..3316b4d 100644
+--- a/src/arm/arm.c
++++ b/src/arm/arm.c
+@@ -221,6 +221,14 @@ static inline void ThumbStep(struct ARMCore* cpu) {
+ 	cpu->prefetch[0] = cpu->prefetch[1];
+ 	cpu->gprs[ARM_PC] += WORD_SIZE_THUMB;
+ 	LOAD_16(cpu->prefetch[1], cpu->gprs[ARM_PC] & cpu->memory.activeMask, cpu->memory.activeRegion);
++	// BPRE rev 1, Thumb PC includes two prefetched halfwords.
++	uint32_t site = (uint32_t)cpu->gprs[ARM_PC] - 4;
++	if ((site == 0x080221DC && opcode == 0x7004) ||
++	    (site == 0x08022478 && opcode == 0x6802) ||
++	    (site == 0x0802DC18 && opcode == 0x2EFE)) {
++		extern void fireRedBattleHook(uint32_t, int32_t*);
++		fireRedBattleHook(site, cpu->gprs);
++	}
+ 	ThumbInstruction instruction = _thumbTable[opcode >> 6];
+ 	instruction(cpu, opcode);
+ }
 diff --git a/src/gba/renderers/software-mode0.c b/src/gba/renderers/software-mode0.c
 index 2090323..422a00b 100644
 --- a/src/gba/renderers/software-mode0.c

@@ -2,16 +2,19 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
-## Versão 0.6
+## Versão 0.7
 
 Abra **Menu → Cheats** na campanha. Cada interruptor controla um efeito do núcleo. Todos começam desligados em um processo novo. Use **Desligar todos** para limpar a seleção atual. Os estados de jogo não guardam a seleção de cheats.
 
+- EXP para toda a equipe estende a recompensa aos integrantes no banco com HP, abaixo do nível 100 e fora de ovos. A divisão inicial usa os participantes reais. O item Exp. Share mantém seus próprios bônus.
+- EXP em dobro multiplica o valor final de cada recompensa de batalha, até 32.767 por entrega. Pode ser combinado com a EXP para toda a equipe.
+- Captura 100% garante o resultado ao lançar uma bola em encontros que permitem captura. A bola continua sendo consumida. Treinadores e eventos especiais mantêm suas regras.
 - Sem encontros aleatórios usa a opção interna do jogo para encontros comuns ao andar ou surfar. Eventos de história, pesca e treinadores seguem as regras do jogo.
 - Turbo A repete o botão quando mantido pressionado e também pode confirmar opções em diálogos.
 - Ataque e defesa incluem os atributos especiais. Velocidade, precisão e evasão elevam os respectivos estágios do Pokémon em campo.
 - Dano extremo aumenta o poder ofensivo do jogador e reduz a defesa do adversário. Imunidades e golpes com dano fixo podem manter suas regras.
 
-Use um estado antes de experimentar. O núcleo aplica mudanças temporárias na RAM e retira os valores inseridos ao fim do quadro. As consequências de ações realizadas, como vitórias e experiência, permanecem na partida. A implementação depende da revisão PT-BR verificada pelo build.
+Use um estado antes de experimentar. Os efeitos de atributos são temporários. Os três novos interruptores atuam durante a distribuição da EXP e o cálculo da captura. As consequências de ações realizadas, como vitórias e experiência, permanecem na partida. A implementação depende da revisão PT-BR verificada pelo build.
 
 ## Interface e campanha
 

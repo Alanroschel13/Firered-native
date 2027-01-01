@@ -29,7 +29,7 @@ int playFrame(int input){
  CheatFrame changes;
  changes.count=0;
  if(cheatMask){
-  bool combat=(cheatMask & ~3u) && ((machine->memory.io[7]>>8)&31)==26 &&
+  bool combat=(cheatMask & 252u) && ((machine->memory.io[7]>>8)&31)==26 &&
    detect((const unsigned char*)machine->video.vram,machine->memory.wram)>=0;
   applyCheats(&changes,(uint8_t*)machine->memory.wram,combat);
  }
@@ -41,7 +41,7 @@ int playFrame(int input){
 #if defined(__ANDROID__) || defined(TEST_JNI)
 #include <jni.h>
 JNIEXPORT void JNICALL Java_br_firered_Campaign_setCheats(JNIEnv* e,jclass cls,jint mask){
- cheatMask=mask&255u;
+ cheatMask=mask&2047u;
  rapidPhase=0;
 }
 JNIEXPORT jbyteArray JNICALL Java_br_firered_Campaign_capture(JNIEnv* e,jclass cls){
@@ -90,3 +90,8 @@ JNIEXPORT void JNICALL Java_br_firered_Campaign_backup(JNIEnv* e,jclass cls,jbyt
 }
 #endif
 #include "probe.h"
+
+void fireRedBattleHook(uint32_t site, int32_t *regs) {
+ struct GBA* machine=core->board;
+ rewardHook(site,regs,(uint8_t*)machine->memory.wram);
+}

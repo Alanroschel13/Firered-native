@@ -9,7 +9,10 @@ enum {
   PRIORITY_SPEED = 16,
   ACCURACY = 32,
   EVASION = 64,
-  EXTREME_DAMAGE = 128
+  EXTREME_DAMAGE = 128,
+  TEAM_EXP = 256,
+  DOUBLE_EXP = 512,
+  ALWAYS_CATCH = 1024
 };
 static unsigned cheatMask, rapidPhase;
 
@@ -80,5 +83,29 @@ static void applyCheats(CheatFrame *f, uint8_t *ram, bool battle) {
       temporary(f, mon + 2, 999, true);
       temporary(f, mon + 8, 999, true);
     }
+  }
+}
+
+// One-shot decisions inside the game's battle script handlers.
+static void rewardHook(uint32_t site, int32_t *regs, uint8_t *ram) {
+  if (site == 0x080221DC && (cheatMask & TEAM_EXP)) {
+    // Cmd_getexp already divided the pool among the actual participants.
+    // Extend only the working recipient mask, preserving battle history.
+    for (int i = 0; i < 6; ++i) {
+      const uint8_t *mon = ram + 0x2429c + 100 * i;
+      if ((mon[19] & 7) == 2 && mon[84] && mon[84] < 100 && readPair(mon + 86))
+        regs[4] |= 1 << i;
+    }
+  } else if (site == 0x08022478 && (cheatMask & DOUBLE_EXP) && regs[0] == 0x02023d68) {
+    // Final amount before message and controller dispatch (signed 16 bits).
+    uint8_t *amount = ram + 0x23d68;
+    unsigned exp = readPair(amount);
+    if (amount[2] || amount[3] || exp > 32767) return;
+    exp = exp > 16383 ? 32767 : exp * 2;
+    amount[0] = (uint8_t)exp;
+    amount[1] = exp >> 8;
+  } else if (site == 0x0802DC18 && (cheatMask & ALWAYS_CATCH)) {
+    // Cmd_handleballthrow has already handled trainers and special cases.
+    regs[6] = 255;
   }
 }
