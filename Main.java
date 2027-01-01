@@ -36,6 +36,65 @@ public class Main extends Activity {
     final int[] dx = {0, 0, -1, 1}, dy = {1, -1, 0, 0};
     final int[] walls = new int[480];
     Bitmap map, hero;
+    final Paint detail = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    final RectF area = new RectF();
+    final Bitmap[] poses = new Bitmap[9];
+    Bitmap town;
+    boolean hd;
+    Bitmap readArt(String name) throws IOException {
+      try (InputStream in = getAssets().open("hd/" + name + ".png")) {
+        Bitmap asset = BitmapFactory.decodeStream(in);
+        if (asset == null) throw new IOException(name);
+        return asset;
+      }
+    }
+    void loadTown() {
+      try {
+        for (int i = 0; i < poses.length; i++) poses[i] = readArt("walk" + i);
+        town = readArt("pallet");
+        hd = getPreferences(0).getBoolean("hd", true);
+      } catch (IOException missing) {
+        hd = false;
+        town = null;
+      }
+    }
+    void landscape(Canvas c) {
+      // World units match the original map. Keep fractional camera positions.
+      c.translate(-Math.max(0, Math.min(144, px - 112)), -Math.max(0, Math.min(160, py - 72)));
+      area.set(0, 0, 384, 320);
+      c.drawBitmap(town, null, area, detail);
+      double phase = SystemClock.uptimeMillis() % 6000 * Math.PI / 3000;
+      detail.setStrokeWidth(.54f);
+      detail.setStrokeCap(Paint.Cap.ROUND);
+      detail.setColor(0xa8ffffff);
+      for (int i = 0; i < 18; i++) {
+        float u = 116 + i * 17 % 50 + 2 * (float)Math.sin(phase + i);
+        float v = 275 + i * 11 % 44 + (float)Math.cos(phase * 2 + i);
+        c.drawLine(u, v, u + 3 + i % 5, v, detail);
+      }
+      for (int i = 0; i < 80; i++) {
+        float u = 50 + i * 71 % 255, v = 274 + i * 29 % 46;
+        if (u > 108 && u < 180) continue;
+        float sway = (float)Math.sin(phase * 2 + u * .13 + v) * .75f;
+        detail.setColor(0xb2379347);
+        c.drawLine(u, v, u - .8f + sway, v - 2.3f, detail);
+        detail.setColor(0xd5daff71);
+        c.drawLine(u, v, u + .9f + sway, v - 3, detail);
+      }
+      c.translate(px + 8, py + 13);
+      detail.setColor(0x55302431);
+      c.drawOval(-8, -2.8f, 9, 3, detail);
+      if (face == 3) c.scale(-1, 1);
+      int pose = Math.min(face, 2);
+      float lift = 0;
+      if (lastX != x || lastY != y) {
+        lift = (float)Math.sin(t * Math.PI);
+        if (t > .12f && t < .88f) pose = 3 + pose * 2 + steps % 2;
+      }
+      area.set(-18, -31.5f - lift, 18, 4.5f - lift);
+      detail.setColor(Color.WHITE);
+      c.drawBitmap(poses[pose], null, area, detail);
+    }
     Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     int pending = -1;
     int id, x, y, dir = -1, face = 0, steps;
@@ -46,6 +105,7 @@ public class Main extends Activity {
     int lastX, lastY;
     Game() {
       super(Main.this);
+      loadTown();
       android.content.SharedPreferences prefs = getPreferences(0);
       android.content.SharedPreferences options = getSharedPreferences("Campaign", 0);
       stick = options.getBoolean("stick", false);
@@ -131,10 +191,12 @@ public class Main extends Activity {
       deck.pill(this, deck.w - deck.cx, 44, "VOLTAR", false);
       type("A  •  Andar", deck.w - deck.cx, 289, 12, Deck.LIGHT);
       type("B  •  Voltar", deck.w - deck.cx, 311, 12, Deck.MUTED);
-      type("PALLET", deck.cx, 289, 13, Deck.GOLD);
-      type("NATIVA", deck.cx, 308, 11, Deck.MUTED);
+      if (town != null && id == 0) {
+        deck.pill(this, deck.cx, 300, hd ? "HD" : "CLÁSSICO", hd);
+        type("Trocar visual", deck.cx, 332, 10, Deck.MUTED);
+      } else type("CLÁSSICO", deck.cx, 300, 11, Deck.MUTED);
       canvas = null;
-      if (t < 1 || dir >= 0 || pending >= 0)
+      if (t < 1 || dir >= 0 || pending >= 0 || (hd && id == 0 && py > 184))
         postInvalidateOnAnimation();
     }
     public void screen(float left, float top, float width, float height) {
@@ -144,6 +206,11 @@ public class Main extends Activity {
       c.drawColor(0xff07101c);
       c.translate(left, top);
       c.scale(width / 240f, height / 160f);
+      if (hd && id == 0) {
+        landscape(c);
+        c.restore();
+        return;
+      }
       c.translate(Math.round(112 - px), Math.round(72 - py));
       c.drawBitmap(map, null, new Rect(0, 0, 384, 320), null);
       c.translate(Math.round(px), Math.round(py) - 16);
@@ -162,7 +229,13 @@ public class Main extends Activity {
         return true;
       dir = -1;
       int action = e.getActionMasked();
-      if (action == MotionEvent.ACTION_DOWN && (e.getY() - vertical) / scale < 75) {
+      if (action == MotionEvent.ACTION_DOWN && id == 0 && town != null
+          && Math.abs(e.getX() / scale - deck.cx) < 54
+          && Math.abs((e.getY() - vertical) / scale - 300) < 24) {
+        hd = !hd;
+        getPreferences(0).edit().putBoolean("hd", hd).apply();
+        pending = -1;
+      } else if (action == MotionEvent.ACTION_DOWN && (e.getY() - vertical) / scale < 75) {
         if (e.getX() < getWidth() / 2)
           speed = speed % 4 + 1;
         else

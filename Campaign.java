@@ -217,7 +217,7 @@ public class Campaign extends Activity {
                .setItems(
                    new String[] {"Continuar", "Cheats  •  " + Integer.bitCount(cheats) + " ativos",
                        "Controles", "Cenários • " + (fancy ? "Redesenhados" : "GBA"),
-                       "Exportar save (.sav)", "Explorar Pallet nativa", "Sair do jogo"},
+                       "Exportar save (.sav)", "Explorar Pallet HD • prévia", "Sair do jogo"},
                    (d, i) -> {
                      if (i == 1)
                        cheatsMenu();

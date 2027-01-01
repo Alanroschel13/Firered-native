@@ -1,0 +1,36 @@
+# Continuidade do FireRed PT-BR HD
+
+## Proposta
+
+Reconstruir Kanto em 2,5D com personagens volumétricos, materiais nítidos, câmera levemente inclinada e animação ambiental. A arte deve ser produzida em alta resolução desde a origem. A campanha continua usando a ROM PT-BR v1.1 e o núcleo mGBA para preservar as regras, os saves, a tradução e os cheats. O objetivo de longo prazo é renderizar em OpenGL ES 3 com meta de 1080p e 60 quadros por segundo em aparelhos compatíveis. Esses números ainda precisam de medição.
+
+## Entrega 0.8
+
+Na campanha, abra **Menu → Explorar Pallet HD • prévia**. Use o botão abaixo do direcional para comparar HD e clássico na mesma posição. Voltar retorna à campanha. A exploração tem posição própria e não avança a história.
+
+- O Blender gera a cidade com casas, laboratório, árvores, jardim, lago, iluminação e sombras estáticas. A câmera ortográfica mantém as portas alinhadas à grade de 24 × 20 blocos.
+- O treinador tem boné, mochila, três orientações e três poses por orientação. O jogo espelha a lateral para andar à direita. A câmera do personagem tem inclinação própria para mostrar os olhos sob o boné.
+- O Android compõe as imagens pré-renderizadas em Canvas. O mapa tem 1920 × 1600 pixels e cada pose tem 192 × 192 com transparência. Na escala atual a janela mostra 1200 × 800 pixels da arte. A câmera acompanha a caminhada e para nas bordas. Há brilho animado na água, grama ao vento ao sul e sombra sob o personagem.
+- Os interiores usam a arte clássica. Não há NPCs na prévia. O botão HD aparece no exterior. As colisões continuam em native/world.cpp e as transições em Main.java.
+
+## Como retomar
+
+Os modelos são procedurais. O arquivo editável é tools/pallet.py, que constrói as malhas, materiais, luz e câmeras. Os PNGs em hd/ já permitem compilar sem Blender. Para alterar a arte, execute na raiz com Blender 4.3 e Cycles em CPU.
+
+```sh
+blender -b --python-exit-code 1 -P tools/pallet.py -- town
+blender -b --python-exit-code 1 -P tools/pallet.py -- hero
+```
+
+Siga BUILD.md para montar o núcleo e assinar o APK com a mesma chave. Com JDK 11 ou superior, execute `java tests/CheckHD.java FireRed.apk`. O teste abre o APK e verifica dimensões, transparência e poses distintas. Mantenha a ROM, o APK, a chave e os saves fora do Git.
+
+## Próximo trabalho recomendado
+
+1. Testar em Android ARM64. Caminhar das casas até o laboratório e o lago, atravessar cada porta, alternar HD e clássico, girar o aparelho e voltar à campanha. Conferir o uso de memória e a fluidez em 1× e 4×. Registrar modelo, resolução, tempo de quadro e eventuais problemas.
+2. Instrumentar a campanha em native/bridge.h. Identificar mapa, deslocamento da câmera, orientação, pose e coordenadas dos atores a cada quadro apresentado. Validar primeiro com uma sobreposição de diagnóstico durante um replay por Pallet. Preservar diálogos, transições e menus.
+3. Separar terreno, elementos de primeiro plano e atores. Usar profundidade para ocultar o treinador atrás de obstáculos. Ativar HD apenas nos mapas e estados reconhecidos, voltando automaticamente ao quadro original nas demais situações. Não desenhar o herói duas vezes.
+4. Exportar malhas e materiais para renderização em tempo real, medir o custo no Android e validar sombras, reflexos e animação antes de expandir para interiores, Rota 1, Viridian e batalhas.
+
+## Conclusão desta etapa
+
+A versão 0.8 permite avaliar o estilo e a navegação no exterior de Pallet. O pacote e a arte podem ser verificados em computador. A validação em telefone, a sincronização com a campanha e a renderização 3D em tempo real seguem pendentes. Considerar a integração de Pallet concluída quando uma partida real atravessar a cidade, conversar com NPCs, entrar e sair de edifícios, salvar e carregar sem perder posições, controles ou diálogos.

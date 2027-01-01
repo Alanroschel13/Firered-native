@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.8
+
+Abra **Menu → Explorar Pallet HD • prévia** para testar o exterior em 2,5D. A exploração é separada da campanha. Veja [proposta, entrega e próximos passos](CONTINUIDADE.md).
+
 ## Versão 0.7
 
 Abra **Menu → Cheats** na campanha. Cada interruptor controla um efeito do núcleo. Todos começam desligados em um processo novo. Use **Desligar todos** para limpar a seleção atual. Os estados de jogo não guardam a seleção de cheats.
