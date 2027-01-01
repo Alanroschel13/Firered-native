@@ -8,10 +8,12 @@ Com Python 3, `pip install torch numpy scipy pillow opencv-python-headless` e os
 
 ~~~sh
 python3 tools/reference.py   # só quando a referência mudar
+python3 tools/furniture.py build/furniture
+python3 tools/things.py "/caminho/jogo.gba" RealESRGAN_x4plus_anime_6B.pth build/hd
 python3 tools/tiles.py "/caminho/jogo.gba" RealESRGAN_x4plus_anime_6B.pth build/hd
 ~~~
 
-Leva cerca de cinco minutos em quatro núcleos. Sem a tradução, a ROM `pokefirered_rev1.gba` compilada do pret/pokefirered (SHA-1 dd5945db9b930750cb39d00c84da8571feebf417) também serve, com os textos de placas em inglês.
+Os móveis usam também `pip install bpy`. Leva cerca de dez minutos em quatro núcleos. Os personagens de `hd/people` já estão prontos. Para mudá-los, edite `tools/cast.py` e rode `tools/people.py`. Se a lista mudar, rode `python3 tools/actors.py PASTA_DO_POKEFIRERED`. Sem a tradução, a ROM `pokefirered_rev1.gba` compilada do pret/pokefirered (SHA-1 dd5945db9b930750cb39d00c84da8571feebf417) também serve, com os textos de placas em inglês.
 
 ## Aplicativo
 
@@ -56,4 +58,4 @@ A suíte de testes inclui tests/cheats.c com as 256 combinações simuladas dos 
 
 Na versão 0.7, tests/cheats.c também verifica os três novos efeitos com as 2.048 combinações de interruptores. O teste JNI duplica o inicial em uma cópia do estado da Rota 1 e verifica as quatro combinações de EXP. Para a captura, o teste despacha diretamente o comando de lançar uma Poké Bola e confere os scripts de falha, sucesso e bloqueio por treinador. Essa simulação não testa a interface da mochila ou o consumo da bola.
 
-Ao alterar native/*.h, recopie os arquivos antes de compilar os núcleos. `bash maps-test.sh "/caminho/jogo.gba"` desenha todas as telas dos 364 mapas no emulador e falha se algum bloco não for reconhecido. Aceita também a ROM original 1.1. `java tests/CheckHD.java FireRed.apk` confere o pacote.
+Ao alterar native/*.h, recopie os arquivos antes de compilar os núcleos. `bash maps-test.sh "/caminho/jogo.gba"` desenha todas as telas dos 364 mapas no emulador e falha se algum bloco ou personagem não for reconhecido. Aceita também a ROM original 1.1. `java tests/CheckHD.java FireRed.apk` confere o pacote.

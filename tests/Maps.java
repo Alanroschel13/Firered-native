@@ -9,6 +9,9 @@ import javax.imageio.ImageIO;
 public class Maps {
   static native int show(int layout, int cx, int cy, int px, int py, int fade);
   static native int stat(int i);
+  static native int person(int frame, int slot, int x, int y, int flip, int priority);
+  static native void redraw();
+  static native void clock(int frame);
   static final ByteBuffer field = ByteBuffer.allocateDirect(960 * 640 * 4);
   static String folder;
   // Layouts left over from Ruby/Sapphire. They use blocks their tilesets lack and no map reaches them.
@@ -34,12 +37,27 @@ public class Maps {
     for (int need; (need = Campaign.fieldNeeds()) != 0;)
       if (!Campaign.fieldTiles(need, art(String.format("%08x", need), true)))
         throw new AssertionError("Atlas " + Integer.toHexString(need));
-    return Campaign.fieldFrame(field);
+    int code = Campaign.fieldFrame(field);
+    for (String name; code >= 0 && (name = Campaign.fieldCast()) != null;) {
+      File f = new File("hd/people", name + ".png");
+      if (!f.exists()) f = new File(folder, "people/" + name + ".png");
+      BufferedImage b = ImageIO.read(f);
+      int w = b.getWidth(), h = b.getHeight();
+      if (!Campaign.fieldSheet(name, b.getRGB(0, 0, w, h, null, 0, w), w)) throw new AssertionError(name);
+      code = Campaign.fieldFrame(field);
+    }
+    return code;
   }
   static void save(String name) throws IOException {
     BufferedImage hd = new BufferedImage(960, 640, BufferedImage.TYPE_INT_RGB);
     for (int i = 0; i < 960 * 640; i++) hd.setRGB(i % 960, i / 960, field.getInt(i * 4) >>> 8);
     ImageIO.write(hd, "png", new File(name));
+  }
+  static int layout(byte[] rom, int i) {
+    ByteBuffer data = ByteBuffer.wrap(rom).order(ByteOrder.LITTLE_ENDIAN);
+    int first = data.getInt(0x360cb4), table = first >= 0x82d0000 && first < 0x8380000
+        && data.getInt(first & 0xffffff) < 200 && data.getInt(first & 0xffffff) > 0 ? 0x360cb4 : 0x34ebfc;
+    return data.getInt(table + 4 * i);
   }
   public static void main(String[] args) throws Exception {
     byte[] rom = Files.readAllBytes(Paths.get(args[0]));
@@ -50,12 +68,10 @@ public class Maps {
     Campaign.fieldArt(art("pallet", true), true);
     short[] video = new short[38400], sound = new short[8192];
     Campaign.step(0, video, sound, false);
-    int first = data.getInt(0x360cb4), table = first >= 0x82d0000 && first < 0x8380000
-        && data.getInt(first & 0xffffff) < 200 && data.getInt(first & 0xffffff) > 0 ? 0x360cb4 : 0x34ebfc;
     int layouts = 0, screens = 0, unknown = 0, low = 0;
     long time = 0;
     for (int i = 0; i < 383; i++) {
-      int layout = data.getInt(table + 4 * i);
+      int layout = layout(rom, i);
       if (layout == 0 || data.getInt((layout & 0xffffff) + 16) == 0) continue;
       int w = data.getInt(layout & 0xffffff), h = data.getInt((layout & 0xffffff) + 4);
       layouts++;

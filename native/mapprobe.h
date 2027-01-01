@@ -64,3 +64,52 @@ JNIEXPORT jint JNICALL Java_br_firered_Maps_show(JNIEnv* e,jclass c,jint layout,
  for(int y=0;y<160;y++)memcpy(frame565+y*240,(const uint16_t*)pic+y*stride,480);
  return fieldMatches;
 }
+// Puts frame number `i` of the character list in sprite `slot`, on the map that
+// show() left on screen. Returns the character, or -1 after the last one.
+JNIEXPORT jint JNICALL Java_br_firered_Maps_person(JNIEnv* e,jclass c,jint i,jint slot,jint x,jint y,jint flip,jint prio){
+ struct GBA* g=core->board;
+ struct GBAVideoRenderer* r=g->video.renderer;
+ const uint8_t* rom=(const uint8_t*)g->memory.rom;
+ if(!looksReady)findActors(rom);
+ if(i<0||i>=lookCount)return -1;
+ const Look* k=&looks[i];
+ static unsigned table;
+ for(unsigned p=0x300000,n=0;p<0x500000&&!table;p+=4,n=0){
+  while(n<10&&rom[p+8*n+3]==8&&rom[p+8*n+5]==0x11&&!rom[p+8*n+6]&&!rom[p+8*n+7])n++;
+  if(n==10)table=p;
+ }
+ int tag=0x1100;
+ static unsigned list;
+ static const uint8_t first[]={0xff,0xff,0x00,0x11,0x02,0x11,0x00,0x02,16,0,32,0};
+ if(!list){
+  unsigned red=0;
+  for(unsigned p=0x300000;!red;p+=4)if(!memcmp(rom+p,first,sizeof first))red=p|0x08000000;
+  for(unsigned p=0x300000;!list;p+=4)if(rom32(rom,p)==red)list=p;
+ }
+ if(k->who<CAST-1)tag=rom32(rom,rom32(rom,list+4*k->who))>>16;
+ unsigned pal=0;
+ for(unsigned p=table;rom[p+5]==0x11&&!pal;p+=8)if((rom[p+4]|rom[p+5]<<8)==tag)pal=rom32(rom,p);
+ int tile=slot*16,bank=slot%16;
+ memcpy((uint8_t*)g->video.vram+65536+tile*32,rom+(k->at&0xffffff),k->w*k->h/2);
+ for(int n=0;n<k->w*k->h/2;n+=2)r->writeVRAM(r,65536+tile*32+n);
+ if(pal)for(int n=0;n<16;n++){
+  int q=rom[(pal&0xffffff)+2*n]|rom[(pal&0xffffff)+2*n+1]<<8;
+  g->video.palette[256+bank*16+n]=q;r->writePalette(r,(256+bank*16+n)*2,q);
+ }
+ int shape=k->w==k->h?0:k->w>k->h?1:2,size=k->w==16&&k->h==16?1:2;
+ uint16_t* o=g->video.oam.raw+4*slot;
+ o[0]=(y&255)|shape<<14;o[1]=(x&511)|(flip?0x1000:0)|size<<14;o[2]=tile|prio<<10|bank<<12;
+ for(int n=0;n<3;n++)r->writeOAM(r,4*slot+n);
+ return k->who<<8|k->frame;
+}
+// Draws the screen again after person().
+JNIEXPORT void JNICALL Java_br_firered_Maps_redraw(JNIEnv* e,jclass c){
+ struct GBA* g=core->board;
+ struct GBAVideoRenderer* r=g->video.renderer;
+ uint16_t* io=g->memory.io;
+ io[0]=0x1e40;r->writeVideoRegister(r,0,io[0]);
+ for(int n=0;n<2;n++){for(int y=0;y<160;y++)r->drawScanline(r,y);r->finishFrame(r);}
+ const void* pic;size_t stride;r->getPixels(r,&stride,&pic);
+ for(int y=0;y<160;y++)memcpy(frame565+y*240,(const uint16_t*)pic+y*stride,480);
+}
+JNIEXPORT void JNICALL Java_br_firered_Maps_clock(JNIEnv* e,jclass c,jint frame){animFrame=frame;}

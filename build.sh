@@ -20,7 +20,9 @@ fi
 atlas=${HD_TILES:-build/hd}
 [ "$(ls "$atlas"/08*.jpg | wc -l)" -ge 55 ] || { echo "Gere os blocos com tools/tiles.py" >&2; exit 1; }
 mkdir -p "$tmp/assets/hd"
-cp hd/materials.png hd/trainer.png hd/pallet.jpg hd/pallet.png "$atlas"/08*.{jpg,png} "$tmp/assets/hd/"
+mkdir -p "$tmp/assets/hd/people"
+cp hd/people/*.png "$atlas"/people/t*.png "$tmp/assets/hd/people/"
+cp hd/materials.png hd/pallet.jpg hd/pallet.png "$atlas"/08*.{jpg,png} "$tmp/assets/hd/"
 cp LICENSE-mGBA "$tmp/assets/"
 java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java
 java -Djava.awt.headless=true -cp "$tmp/packer" br.firered.PackArt "$tmp/assets/battle.rgb565"

@@ -169,32 +169,6 @@ static int fieldOrigin(const uint8_t* rom,unsigned layout,const short* ids,int s
  }
  return best>=6?origin:-1;
 }
-static int fieldHero(struct GBA* g,const uint8_t* v,const uint8_t* rom,uint8_t* erase){
- for(int j=0;j<128;j++){
-  const uint16_t* o=g->video.oam.raw+4*j;
-  if(o[0]!=0x8038||(o[1]&0xefff)!=0x8070||(o[2]&1023)>1016)continue;
-  const uint8_t* shape=v+65536+32*(o[2]&1023);
-  for(int i=0;i<9;i++){
-   if(memcmp(shape,rom+heroSheet+i*256,256))continue;
-   int count=0,clip=32;
-   for(int y=0;y<32;y++)for(int x=0;x<16;x++){
-    int u=(o[1]&4096)?15-x:x;
-    int p=(shape[(y/8*2+u/8)*32+y%8*4+u%8/2]>>(4*(u&1)))&15;
-    if(!p)continue;
-    int k=(56+y)*240+112+x;
-    if(frame565[k]!=mColorFrom555(g->video.palette[256+(o[2]>>12)*16+p])){
-     if(y<21)return 0;
-     if(y<clip)clip=y;
-     continue;
-    }
-    erase[k]=1;count++;
-   }
-   if(count>50)return i+1+((o[1]&4096)?16:0)+((32-clip)<<6);
-   return 0;
-  }
- }
- return 0;
-}
 // Fades and weather change the palettes linearly. Recover gain and offset.
 static bool fieldTone(const struct GBA* g,const uint8_t* rom,unsigned primary,unsigned secondary,int* gain,int* offset){
  unsigned a=rom32(rom,primary+8)&0xffffff,b=rom32(rom,secondary+8)&0xffffff;
@@ -227,6 +201,7 @@ static void fieldGrow(const uint32_t* in,int w,int h,uint32_t* out){
   }
  }
 }
+#include "actors.h"
 JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jobject buffer){
  if(!core||!fieldLoaded||biome>=0)return -1;
  struct GBA* g=core->board;
@@ -269,7 +244,8 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
  }
  static uint8_t erase[38400];
  memset(erase,0,sizeof erase);
- int hero=fieldHero(g,bytes,rom,erase);
+ findCast(g,rom);
+ maskCast(g,rom,erase);
  static uint32_t over[38400],mid[38400*4],top4[38400*16];
  int matches=0;
  for(int y=0;y<160;y++)for(int x=0;x<240;x++){
@@ -278,7 +254,7 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
   if(!p)p=fieldIndex(bytes,v[0x7000+o],u,w);
   if(!p)p=fieldIndex(bytes,v[0x7800+o],u,w);
   int col=frame565[k],bg=mColorFrom555(g->video.palette[p]);
-  if(hero&&erase[k])col=bg;
+  if(erase[k])col=bg;
   int visible=col==bg;
   if(visible&&(io[0]&256)&&io[4]==0x1f08){
    int a=(x+io[8])&255,b=(y+io[9])&255;
@@ -353,9 +329,12 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
    line[x]=fieldColor(R,G,B);
   }
  }
- return hero|(origin>=0?32:0);
+ drawCast(dst,tone,gain,offset);
+ int people=0;
+ for(int i=0;i<actorCount;i++)people+=actors[i].person;
+ return people|(origin>=0?256:0);
 }
 #ifdef TEST_JNI
 #include "mapprobe.h"
-JNIEXPORT jint JNICALL Java_br_firered_Maps_stat(JNIEnv* e,jclass c,jint i){return i?fieldUnknown:fieldMatches;}
+JNIEXPORT jint JNICALL Java_br_firered_Maps_stat(JNIEnv* e,jclass c,jint i){return i>2?actors[i-3].cell:i==2?actorCount:i?fieldUnknown:fieldMatches;}
 #endif

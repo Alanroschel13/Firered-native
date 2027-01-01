@@ -1,9 +1,12 @@
 """Pinta os blocos de todos os mapas da ROM e grava um atlas por conjunto.
 
-python3 tools/tiles.py ROM PESOS.pth SAIDA
+Antes, gere os móveis: python3 tools/furniture.py build/furniture
+
+python3 tools/tiles.py ROM PESOS.pth SAIDA [interiores]
 """
 import multiprocessing,os,sys,time
 from paint import *
+from rooms import prepare,enlarge,light,planks,Furniture
 r=Rom(sys.argv[1])
 GEN=Counter(l['primary'] for l in r.layouts.values() if l['width']*l['height']>1000).most_common(1)[0][0]
 nb=defaultdict(Counter);col=defaultdict(lambda:[0,0]);pairs=Counter()
@@ -48,12 +51,48 @@ for (s,m),ctr in sorted(nb.items()):
         b=side.most_common(1)[0][0];k,n=max(((q,kn) for kn,q in ctr.items() if (kn[1][1],kn[1][3],kn[1][5],kn[1][7])==b),key=lambda t:t[0])[1]
     else: k,n=anyp[s],(m,)*9
     jobs.append((s,m,k,n))
+INTERIOR=0x82d4c24+(TABLES['ptbr']-TABLES['rev1'] if r.kind=='ptbr' else 0)
+FURNITURE=ROOT/'build/furniture'
+def room_pair(k):
+    """Par com as cores originais, para os interiores."""
+    P_=pair(k)
+    if not hasattr(P_,'raw'): P_.raw=np.stack([P_.image(m) for m in range(1024)])
+    return P_
+def scene(k,rows,F):
+    """Junta blocos sem os móveis: imagem, piso e tábuas."""
+    P_=room_pair(k);memo={}
+    def one(m):
+        if m not in memo:
+            im,src=F.clean.get((k,m),(P_.raw[m],m));plain=np.zeros((16,16),np.float32)
+            floor=(P_.cls[src]==C) if src is not None else plain>0
+            memo[m]=(im,floor,*(planks(P_.half(src,0)) if floor.any() else (plain,plain>0)))
+        return memo[m]
+    return [np.concatenate([np.concatenate([one(int(m))[i] for m in row],1) for row in rows]) for i in range(4)]
+def indoor(todo,net,F):
+    """Blocos de interiores, pintados com 12 pixels de vizinhança."""
+    out=[]
+    for z in range(0,len(todo),48):
+        part=[]
+        for k,n in todo[z:z+48]:
+            # Vizinho vazio escureceria a borda de um bloco que se repete.
+            raw=room_pair(k).raw
+            if raw[n[4]].max(-1).min()>20:n=[n[4] if raw[q].max()<20 else q for q in n]
+            im,floor,jit,across=(v[4:44,4:44] for v in scene(k,np.reshape(n,(3,3)),F))
+            part.append((*prepare(im,floor,jit),floor,across))
+        for y,(base,line,void,floor,across) in zip(enlarge(net,[p[0] for p in part]),part):
+            out.append(light(y,base,line,void,floor,across,(16,16))[48:112,48:112])
+    return out
 def patch(a,n): # 3x3 blocos -> 32x32 centrado
     return np.concatenate([np.concatenate([a[n[3*j+i]] for i in range(3)],1) for j in range(3)])[8:40,8:40]
 def work(chunk):
     import torch
     from upscale import load
-    torch.set_num_threads(1);net=load(sys.argv[2]);jobs=chunk;res={}
+    torch.set_num_threads(1);net=load(sys.argv[2]);res={};inside=[q for q in chunk if q[2][0]==INTERIOR];jobs=[q for q in chunk if q[2][0]!=INTERIOR]
+    if inside:
+        F=Furniture(r,room_pair,INTERIOR,FURNITURE,INTERIOR-0x82d4c24)
+        for (s,m,k,n),im in zip(inside,indoor([q[2:] for q in inside],net,F)):
+            # Os móveis já trazem a própria sombra: o aplicativo não acrescenta outra.
+            res[s,m]=F.dress(s,m,im),np.zeros((64,64),np.uint8)
     for z in range(0,len(jobs),96):
         J=jobs[z:z+96];x=np.stack([patch(pair(k).im,n) for _,_,k,n in J])
         with torch.no_grad(): y=net(torch.from_numpy(x).float().permute(0,3,1,2)/255).clamp(0,1).permute(0,2,3,1).numpy()*255
@@ -72,6 +111,7 @@ def export(res,out):
         Image.fromarray(c).save(f'{out}/{s-SHIFT:08x}.jpg',quality=90,subsampling=0)
         Image.fromarray(k*32).save(f'{out}/{s-SHIFT:08x}.png',optimize=True)
 if __name__=='__main__':
+    if len(sys.argv)>4: jobs=[q for q in jobs if q[2][0]==INTERIOR]
     t0=time.time();print(len(jobs),'blocos');res={}
     n=os.cpu_count()
     with multiprocessing.get_context('spawn').Pool(n) as pool:

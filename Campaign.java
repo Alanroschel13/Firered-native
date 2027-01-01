@@ -16,6 +16,8 @@ public class Campaign extends Activity {
   static native int fieldFrame(java.nio.ByteBuffer buffer);
   static native void fieldArt(int[] data, boolean town);
   static native int fieldNeeds();
+  static native String fieldCast();
+  static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldTiles(int address, int[] data);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
@@ -592,10 +594,9 @@ public class Campaign extends Activity {
     int mask, tap, count;
     boolean active;
 
-    Bitmap hdScreen, trainer;
+    Bitmap hdScreen;
     java.nio.ByteBuffer fieldBuffer;
     final Paint hdPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    final Rect[] poses = new Rect[9];
     int fieldCode = -1;
     Bitmap readField(String asset) throws IOException {
       BitmapFactory.Options plain = new BitmapFactory.Options();
@@ -646,17 +647,36 @@ public class Campaign extends Activity {
       }).start();
       return false;
     }
+    boolean casting;
+    // Character sheets, read when someone new shows up on the map.
+    void loadCast() {
+      String name = fieldCast();
+      if (name == null || casting) return;
+      casting = true;
+      new Thread(() -> {
+        int[] pixels = null;
+        int width = 0;
+        try {
+          Bitmap b = readField("people/" + name + ".png");
+          width = b.getWidth();
+          pixels = new int[width * b.getHeight()];
+          b.getPixels(pixels, 0, width, 0, 0, width, b.getHeight());
+          b.recycle();
+        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
+          android.util.Log.e("FireRed", "Personagem " + name, ex);
+        }
+        final int[] result = pixels;
+        final int columns = width;
+        runOnUiThread(() -> {
+          casting = false;
+          // Without art the game's own drawing stays.
+          if (result == null || !fieldSheet(name, result, columns)) fieldSheet(name, null, 0);
+        });
+      }).start();
+    }
     void loadField() throws IOException {
       fieldArt(readColors("materials.png"), false);
       fieldArt(readTiles("pallet"), true);
-      trainer = readField("trainer.png");
-      int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
-      for (int i = 0; i < cells.length; i++) {
-        int column = cells[i] % 3, row = cells[i] / 3;
-        int center = 220 + 405 * column - (row == 2 ? 5 : 0);
-        int bottom = 346 + row * 418 + (column == 0 ? 0 : 8);
-        poses[i] = new Rect(center - 120, bottom - 306, center + 120, bottom + 8);
-      }
       fieldBuffer = java.nio.ByteBuffer.allocateDirect(960 * 640 * 4);
       hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
     }
@@ -665,6 +685,7 @@ public class Campaign extends Activity {
       if (fieldCode >= 0) {
         fieldBuffer.rewind();
         hdScreen.copyPixelsFromBuffer(fieldBuffer);
+        loadCast();
       } else {
         buf.rewind();
         screen.copyPixelsFromBuffer(buf);
@@ -675,7 +696,7 @@ public class Campaign extends Activity {
       try {
         loadField();
       } catch (IOException | OutOfMemoryError ex) {
-        hdScreen = trainer = null;
+        hdScreen = null;
         fieldBuffer = null;
         Toast.makeText(Campaign.this, "Mapa clássico ativo. Arte HD indisponível.", Toast.LENGTH_LONG).show();
       }
@@ -752,16 +773,6 @@ public class Campaign extends Activity {
         return;
       }
       canvas.drawBitmap(hdScreen, null, dst, hdPaint);
-      int pose = (fieldCode & 15) - 1;
-      if (pose < 0) return;
-      canvas.save();
-      canvas.translate(x + width / 2, y + height * 88 / 160);
-      canvas.scale(width / 240 * ((fieldCode & 16) != 0 ? -1 : 1), height / 160);
-      int covered = fieldCode >> 6;
-      if (covered > 0) canvas.clipRect(-10, -25, 10, -covered + .5f);
-      dst.set(-9.5f, -24, 9.5f, .85f);
-      canvas.drawBitmap(trainer, poses[pose], dst, hdPaint);
-      canvas.restore();
     }
     protected void onDraw(Canvas c) {
       c.drawColor(Deck.BACK);

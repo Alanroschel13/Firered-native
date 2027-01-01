@@ -1,5 +1,26 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.12 — personagens e interiores
+
+### Personagens
+
+1. `tools/doll.py` e `tools/cast.py` descrevem os modelos 3D (corpo, cabelo, roupa, poses). `tools/people.py` renderiza no Blender as folhas de `hd/people`, que são arte própria e ficam no Git.
+2. `tools/things.py` redesenha Pokémon, itens e objetos a partir da ROM. O resultado vai para `build/hd/people` e fica fora do Git.
+3. `tools/actors.py` gera `native/people.h`, a lista que liga cada personagem da ROM à sua folha.
+4. `native/actors.h` encontra os gráficos na ROM, reconhece cada sprite na tela, apaga o original e desenha a folha com sombra, reflexo e o tom da paleta. Entre dois quadros do jogo entram passos intermediários. Campaign.loadCast carrega as folhas em segundo plano e o núcleo guarda até 28.
+
+Um personagem aparece com o desenho original só enquanto a folha dele carrega, ou se ela faltar.
+
+### Interiores
+
+`tools/furniture.py` modela os móveis em 3D. `tools/rooms.py` os encontra nos mapas internos, limpa o piso e a parede atrás deles e coloca o modelo no lugar. Pisos, paredes e peças sem modelo próprio são repintados a partir da ROM.
+
+### Limites
+
+- Ginásios têm piso, paredes, plantas e estátuas novos. Mecanismos e peças exclusivas mantêm a forma original, repintada.
+- Janela de diálogo, menus e batalhas não mudaram.
+- Conferir em aparelho a fluidez em 1× a 4×, o uso de memória e a troca de mapas.
+
 ## Versão 0.11 — todos os mapas na referência 3D
 
 A direção visual é [docs/referencia-hd.jpg](docs/referencia-hd.jpg). Ela substitui o conceito da 0.9 e a camada genérica da 0.10.
@@ -19,7 +40,7 @@ A direção visual é [docs/referencia-hd.jpg](docs/referencia-hd.jpg). Ela subs
 
 - A geometria não é 3D em tempo real. A câmera, as colisões e as proporções continuam as do jogo.
 - Prédios e móveis preservam o desenho original ampliado. Os modelos da referência só existem para Pallet.
-- NPCs não têm arte própria. Portas em animação e efeitos com transparência podem mostrar blocos originais.
+- Portas em animação e efeitos com transparência podem mostrar blocos originais.
 - Conferir em aparelho o tempo de quadro, a troca de conjuntos ao mudar de mapa e as cores.
 
 ## Histórico da 0.10 — camada de mapa na campanha principal

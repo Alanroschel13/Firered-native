@@ -2,6 +2,14 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.12
+
+- **Personagem principal refeito em 3D.** Andar, correr, pedalar, pescar e surfar usam um modelo próprio, visto do mesmo ângulo do cenário. A caminhada e a corrida têm passos intermediários, e o desenho original não reaparece ao correr.
+- **NPCs no mesmo estilo.** Os personagens da ROM usam o mesmo tipo de modelo, com roupas e cores próprias. Pokémon, itens e objetos do mapa também foram redesenhados.
+- **Interiores refeitos.** Casas, Centros Pokémon, lojas, ginásios, laboratórios e demais prédios ganharam pisos, paredes e móveis novos em 3D.
+
+Veja [como é feito e os limites](CONTINUIDADE.md).
+
 ## Versão 0.11
 
 Todos os mapas usam a [referência visual aprovada](docs/referencia-hd.jpg), em estilo de maquete 3D vista de cima. Com **Menu → Mapa e batalhas → HD** ligado, os 364 mapas da ROM são desenhados com 64 × 64 pixels por bloco. Terra, grama, água, mato alto, árvores, flores e placas vêm da referência. Pallet usa a própria imagem. Prédios, móveis, cavernas e interiores foram redesenhados a partir da ROM com a mesma paleta, contornos suaves e sombras projetadas.

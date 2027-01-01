@@ -14,6 +14,8 @@ public class Campaign {
   static native int fieldFrame(java.nio.ByteBuffer buffer);
   static native void fieldArt(int[] data, boolean town);
   static native int fieldNeeds();
+  static native String fieldCast();
+  static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldTiles(int address, int[] data);
   static native void setCheats(int mask);
   static native boolean replaceSave(byte[] save);
@@ -74,9 +76,9 @@ public class Campaign {
             int map = java.nio.ByteBuffer.wrap(capture()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                 .getInt(0x21000 + 0x36e18);
             if (map == 0x82e7328 || map == 0x82e7424) houses++;
-            if (map == 0x82ef5e8 && (code & 32) != 0) town++;
+            if (map == 0x82ef5e8 && (code & 256) != 0) town++;
             if (map == 0x82e7790) lab++;
-            if ((code & 15) != 0) hero++;
+            if ((code & 255) != 0) hero++;
           }
         }
         frames++;

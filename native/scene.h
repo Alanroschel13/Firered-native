@@ -5,14 +5,15 @@ uint16_t atlas[63][160][240],surface[160][240];
 int biome=-1,animFrame,enabledScene=1;
 // Data addresses. The defaults are the PT-BR translation. The original rev 1
 // has the same tables 0x120b8 bytes earlier and the map header 0x1c earlier.
-unsigned headerWord=0x36e18/4,tableShift=0x120b8,palletLayout=0x082ef5e8,heroSheet=0x36dc90;
+unsigned headerWord=0x36e18/4,tableShift=0x120b8,palletLayout=0x082ef5e8;
+static bool looksReady;   // character list of actors.h, rebuilt for each ROM
 static void findTables(const unsigned char* rom){
  uint32_t p;
  memcpy(&p,rom+0x360cb4,4);
  uint32_t w=0;
  if(p>=0x082d0000&&p<0x08380000)memcpy(&w,rom+(p&0xffffff),4);
  if(w&&w<200)return;
- headerWord=0x36dfc/4;palletLayout-=tableShift;heroSheet-=tableShift;tableShift=0;
+ headerWord=0x36dfc/4;palletLayout-=tableShift;tableShift=0;
 }
 static int detect(const unsigned char* v,const uint32_t* ram){
  unsigned h=0;

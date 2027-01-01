@@ -21,13 +21,15 @@ public class CheckHD {
       size(load(apk, "materials.png"), 512, 512, "materials");
       size(load(apk, "pallet.jpg"), 1536, 1280, "pallet");
       size(load(apk, "pallet.png"), 1536, 1280, "pallet mask");
-      BufferedImage sheet = load(apk, "trainer.png");
-      size(sheet, 1254, 1254, "trainer");
-      for (int i = 0; i < 9; i++) {
-        int x = i % 3 * 418, y = i / 3 * 418;
-        if ((sheet.getRGB(x, y) >>> 24) > 10 || (sheet.getRGB(x + 209, y + 209) >>> 24) < 220)
-          throw new AssertionError("Pose " + i);
+      int people = 0;
+      for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get("native/people.h"))) {
+        String[] part = line.split("\"");
+        if (part.length < 3 || part[1].isEmpty()) continue;
+        BufferedImage sheet = load(apk, "people/" + part[1] + ".png");
+        if (sheet.getWidth() < 64 || !sheet.getColorModel().hasAlpha()) throw new AssertionError(part[1]);
+        people++;
       }
+      System.out.println("Characters " + people);
       Set<String> sets = new TreeSet<>();
       for (Enumeration<? extends ZipEntry> all = apk.entries(); all.hasMoreElements();) {
         String name = all.nextElement().getName();

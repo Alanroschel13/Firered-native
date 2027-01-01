@@ -39,7 +39,6 @@ public class Main extends Activity {
     final Paint detail = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF area = new RectF();
     Bitmap trainer;
-    final Rect[] poses = new Rect[9];
     Bitmap town;
     boolean hd;
     Bitmap readArt(String name) throws IOException {
@@ -51,14 +50,7 @@ public class Main extends Activity {
     }
     void loadTown() {
       try {
-        trainer = readArt("trainer.png");
-        int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
-        for (int i = 0; i < cells.length; i++) {
-          int column = cells[i] % 3, row = cells[i] / 3;
-          int center = 220 + 405 * column - (row == 2 ? 5 : 0);
-          int bottom = 346 + row * 418 + (column == 0 ? 0 : 8);
-          poses[i] = new Rect(center - 120, bottom - 306, center + 120, bottom + 8);
-        }
+        trainer = readArt("people/Red.png");
         town = readArt("pallet.jpg");
         hd = getPreferences(0).getBoolean("hd", true);
       } catch (IOException missing) {
@@ -84,15 +76,13 @@ public class Main extends Activity {
       detail.setColor(0x55302431);
       c.drawOval(-8, -2.8f, 9, 3, detail);
       if (face == 3) c.scale(-1, 1);
-      int pose = Math.min(face, 2);
-      float lift = 0;
-      if (lastX != x || lastY != y) {
-        lift = (float)Math.sin(t * Math.PI);
-        if (t > .12f && t < .88f) pose = 3 + pose * 2 + steps % 2;
-      }
-      area.set(-10, -25.5f - lift, 10, .67f - lift);
+      // Sheet: 8 cells of 96x144 per row; each direction is idle + 16 steps.
+      int cell = Math.min(face, 2) * 17;
+      if (lastX != x || lastY != y)
+        cell += 1 + Math.min(7, (int) (t * 8)) + steps % 2 * 8;
+      area.set(-12, -32, 12, 4);
       detail.setColor(Color.WHITE);
-      c.drawBitmap(trainer, poses[pose], area, detail);
+      c.drawBitmap(trainer, new Rect(cell % 8 * 96, cell / 8 * 144, cell % 8 * 96 + 96, cell / 8 * 144 + 144), area, detail);
     }
     Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     int pending = -1;
