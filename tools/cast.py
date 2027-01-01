@@ -105,3 +105,19 @@ CAST = dict(
     Agatha=c(elder, hair='bun', hair_color=(180, 180, 196), top=(190, 72, 96), skirt=(190, 72, 96), skirt_len=4.4, apron=W, shoe=K, angry=True),
     Lance=dict(hair='spiky', hair_color=(232, 88, 56), top=(70, 76, 122), sleeve=(70, 76, 122), pants=(70, 76, 122), cape=(160, 44, 60), belt=YEL, shoe=K, angry=True),
 )
+
+# Personal details for the field sprites. Leave the dedicated reference sheets alone.
+for name in ('Mom','Nurse','Daisy','Clerk','LittleGirl','LittleBoy','Boy','Woman1','Woman2',
+             'Beauty','Lass','Picnicker','Youngster','WorkerF','Camper','BugCatcher'):
+    CAST[name]['smile'] = True
+for name in ('Scientist','Clerk','WorkerM','BaldingMan','Man','GymGuy','Fisher','Hiker'):
+    CAST[name]['pocket'] = True
+CAST['Clerk'].update(collar=NAVY, cuff=RED, hair='short')
+CAST['Man'].update(collar=(160,58,42), shoe=BROWN, hair_color=(86,58,44))
+CAST['Mom'].update(collar=(255,213,168), hair_color=(76,55,105))
+CAST['Boy'].update(stripe=(206,237,147), shorts=True, sock=W, shoe=NAVY)
+CAST['LittleGirl'].update(bow=PINK)
+CAST['LittleBoy'].update(stripe=W)
+CAST['BaldingMan'].update(glasses=(94,77,62))
+CAST['WorkerM'].update(cuff=BROWN, hair='messy')
+CAST['Beauty'].update(belt=PURPLE)

@@ -1,5 +1,26 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.16 — mapa e NPCs
+
+Base de trabalho em `6435efd`. O compositor guarda até 4 MiB de terreno em coordenadas do mundo. A troca de um bloco invalida os vizinhos por causa das sombras e das bordas da grama. Mudanças de mapa ou atlas invalidam o conjunto. Personagens, água e efeitos continuam separados. O Android prepara os atlas em segundo plano e escreve o resultado diretamente no bitmap. O limite de recuperação de quadros diminuiu para evitar sequências longas após uma pausa.
+
+O gerador de NPCs continua usando a folha do protagonista e os desenhos de cada personagem. Foram revistas 72 folhas. O teste de 1.665 poses verifica os limites dos desenhos e o apoio dos pés na caminhada. As folhas especiais da 0.15 foram preservadas.
+
+Validação adicional em 364 mapas e 2.166 telas, sem blocos desconhecidos ou telas parciais. A Rota 1 agora verifica amostras visíveis da máscara de grama alta. A comparação anterior usava uma cor fixa que deixou de existir com os atlas JPEG.
+
+### Medições no Linux
+
+Cada linha de `tests/FrameTime.java` inclui 192 quadros após aquecimento. Usamos os mesmos atlas nas duas versões. Os CRCs das sequências coincidiram.
+
+| Layout | CRC32 | Mediana 0.15 → 0.16 (ms) | P95 0.15 → 0.16 (ms) |
+|---|---|---|---|
+| 082ef5e8 | 4490ca89 | 1,993 → 0,601 | 2,477 → 2,451 |
+| 082f2354 | 1e2c7ee4 | 3,510 → 0,685 | 3,974 → 3,828 |
+| 082e7790 | d2053d47 | 3,272 → 0,569 | 4,083 → 2,995 |
+| 082f76f4 | 270f68ec | 3,546 → 0,590 | 4,715 → 3,870 |
+
+O teste isola a composição. Ainda falta medir no celular a apresentação, a primeira entrada nas cidades, a corrida junto à água e as trocas de cenário em 1× e 4×. Para esta compilação os móveis foram renderizados com 40 amostras sem redução de ruído porque o Blender disponível não incluía OpenImageDenoise. Os arquivos locais gerados ficam fora do Git.
+
 ## Versão 0.15 — personagens principais com folha própria
 
 - `tools/sheets.py` corta `docs/folha-gary|leaf|misty|oak.jpg`. O esqueleto coincide com o da folha do principal, então `hero.Front` e `hero.Side` animam os quatro; só mudam os contornos de tronco, barra e braços. A Green usa os braços da Misty com a pulseira escurecida, pois na folha dela o cabelo e a bolsa os cobrem.

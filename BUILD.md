@@ -2,6 +2,20 @@
 
 Requer Bash, GCC, Make, CMake 3.30, JDK 21, zip e Git. Extraia em /tmp/build o Android Build Tools 35 (diretório android-15), SDK Platform 35 (android-35/android.jar), NDK r27c (android-ndk-r27c) e Eclipse ECJ 3.38.0 como ecj.jar. Use ambiente de build isolado com diretórios temporários livres. A ROM local deve ter SHA-1 51ab6d001412cdc3d6da16fb824ab8084123b1dd.
 
+## Validação da versão 0.16
+
+Reaplique `core.patch` sobre uma cópia limpa do núcleo na revisão indicada abaixo e recompile para ARM64. O Android agora usa `libjnigraphics` para desenhar diretamente no bitmap. O teste de host usa um buffer direto e o mesmo compositor. Com os mapas gerados e o ambiente de compilação configurado, execute
+
+```bash
+python3 tests/NpcSheets.py
+bash jni-test.sh /tmp/game.gba
+bash maps-test.sh /tmp/game.gba
+java -jar /tmp/build/ecj.jar -8 -proc:none -d /tmp/bench16 tests/{Campaign,Maps,FrameTime}.java
+java -Djava.library.path=/tmp/jnicheck -cp /tmp/bench16 br.firered.FrameTime /tmp/game.gba build/hd
+```
+
+Compare as duas primeiras colunas da última saída com uma execução de referência usando os mesmos mapas. A mediana e o percentil 95 medem apenas a composição nativa após 32 quadros de aquecimento. Para comparar com a 0.15, compile FrameTime com as classes Campaign e Maps daquela versão e use o núcleo correspondente.
+
 ## Arte dos mapas
 
 Com Python 3, `pip install torch numpy scipy pillow opencv-python-headless` e os pesos [RealESRGAN_x4plus_anime_6B.pth](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.2.4) (SHA-256 f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da), execute:

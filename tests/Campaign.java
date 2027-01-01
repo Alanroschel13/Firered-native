@@ -16,7 +16,12 @@ public class Campaign {
   static native int fieldNeeds();
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
-  static native boolean fieldTiles(int address, int[] data);
+  static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
+  static native boolean fieldInstall(int address, java.nio.ByteBuffer buffer);
+  static boolean fieldTiles(int address, int[] data) {
+    java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocateDirect(data.length * 4);
+    return fieldPrepare(data, buffer) && fieldInstall(address, buffer);
+  }
   static native void setCheats(int mask);
   static native boolean replaceSave(byte[] save);
   static native byte[] capture();
@@ -136,10 +141,10 @@ public class Campaign {
       if (trial == 0) {
         int code = Maps.compose();
         if (code < 0 || (code & 15)==0) throw new AssertionError("Route field or Red");
-        int blades=0;
-        for(int i=0;i<960*640;i++) if(field.getInt(i*4)==0xbbdc77ff) blades++;
-        if(blades<100) throw new AssertionError("Missing tall grass");
-        System.out.println("HD grass highlights " + blades);
+        // JPEG atlases no longer contain the old procedural highlight colour.
+        int grass = Maps.stat(-1);
+        if (grass < 16) throw new AssertionError("Missing visible tall grass: " + grass);
+        System.out.println("HD grass samples " + grass);
         BufferedImage hd = new BufferedImage(960,640,BufferedImage.TYPE_INT_RGB);
         for (int i=0;i<960*640;i++) hd.setRGB(i%960,i/960,field.getInt(i*4)>>>8);
         ImageIO.write(hd,"png",new File(args[1]+".hd.png"));

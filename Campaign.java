@@ -13,12 +13,13 @@ import java.util.Arrays;
 
 public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
-  static native int fieldFrame(java.nio.ByteBuffer buffer);
+  static native int fieldBitmap(Bitmap target);
   static native void fieldArt(int[] data, boolean town);
   static native int fieldNeeds();
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
-  static native boolean fieldTiles(int address, int[] data);
+  static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
+  static native boolean fieldInstall(int address, java.nio.ByteBuffer buffer);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
   static native void setCheats(int mask);
@@ -27,6 +28,11 @@ public class Campaign extends Activity {
   static native boolean restore(byte[] data);
   static native void advance(int keys, int extra, boolean fancy);
   static boolean ready;
+  private static final java.util.concurrent.ExecutorService ART_LOADER =
+      java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(() -> {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        r.run();
+      }, "FieldArt"));
   Pad pad;
   AtomicFile file;
   byte[] saved = new byte[131072], next = new byte[131072];
@@ -595,7 +601,6 @@ public class Campaign extends Activity {
     boolean active;
 
     Bitmap hdScreen;
-    java.nio.ByteBuffer fieldBuffer;
     final Paint hdPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     int fieldCode = -1;
     Bitmap readField(String asset) throws IOException {
@@ -617,11 +622,24 @@ public class Campaign extends Activity {
     }
     // Colour from the .jpg, material number (times 32) from the .png.
     int[] readTiles(String name) throws IOException {
-      int[] colors = readColors(name + ".jpg"), kinds = readColors(name + ".png");
-      if (colors.length != kinds.length) throw new IOException(name);
-      for (int i = 0; i < colors.length; i++)
-        colors[i] = colors[i] & 0xffffff | (kinds[i] >> 5 & 7) << 24;
-      return colors;
+      int[] colors = readColors(name + ".jpg");
+      Bitmap mask = readField(name + ".png");
+      try {
+        int w = mask.getWidth(), h = mask.getHeight();
+        if (colors.length != w * h) throw new IOException(name);
+        // A whole primary material mask would allocate another 10 MiB.
+        int[] kinds = new int[w * 16];
+        for (int y = 0; y < h; y += 16) {
+          int rows = Math.min(16, h - y);
+          mask.getPixels(kinds, 0, w, 0, y, w, rows);
+          int start = y * w;
+          for (int i = 0; i < w * rows; i++)
+            colors[start + i] = colors[start + i] & 0xffffff | (kinds[i] >> 5 & 7) << 24;
+        }
+        return colors;
+      } finally {
+        mask.recycle();
+      }
     }
     int missing, loading;
     // Atlases follow the tilesets of the current map. They are decoded in the
@@ -632,28 +650,32 @@ public class Campaign extends Activity {
       if (need == 0) return true;
       if (need == missing || loading != 0) return false;
       loading = need;
-      new Thread(() -> {
-        int[] tiles = null;
+      ART_LOADER.execute(() -> {
+        java.nio.ByteBuffer tiles = null;
         try {
-          tiles = readTiles(String.format(java.util.Locale.ROOT, "%08x", need));
+          int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", need));
+          java.nio.ByteBuffer output = java.nio.ByteBuffer.allocateDirect(source.length * 4);
+          if (fieldPrepare(source, output)) tiles = output;
         } catch (IOException | RuntimeException | OutOfMemoryError ex) {
           android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(need), ex);
         }
-        final int[] result = tiles;
+        final java.nio.ByteBuffer result = tiles;
         runOnUiThread(() -> {
           loading = 0;
-          if (result == null || !fieldTiles(need, result)) missing = need;
+          if (pad != this || isDestroyed()) return;
+          if (result == null || !fieldInstall(need, result)) missing = need;
         });
-      }).start();
+      });
       return false;
     }
     boolean casting;
     // Character sheets, read when someone new shows up on the map.
     void loadCast() {
+      if (casting) return;
       String name = fieldCast();
-      if (name == null || casting) return;
+      if (name == null) return;
       casting = true;
-      new Thread(() -> {
+      ART_LOADER.execute(() -> {
         int[] pixels = null;
         int width = 0;
         try {
@@ -669,22 +691,20 @@ public class Campaign extends Activity {
         final int columns = width;
         runOnUiThread(() -> {
           casting = false;
+          if (pad != this || isDestroyed()) return;
           // Without art the game's own drawing stays.
           if (result == null || !fieldSheet(name, result, columns)) fieldSheet(name, null, 0);
         });
-      }).start();
+      });
     }
     void loadField() throws IOException {
       fieldArt(readColors("materials.png"), false);
       fieldArt(readTiles("pallet"), true);
-      fieldBuffer = java.nio.ByteBuffer.allocateDirect(960 * 640 * 4);
       hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
     }
     void present() {
-      fieldCode = fancy && hdScreen != null && loadTiles() ? fieldFrame(fieldBuffer) : -1;
+      fieldCode = fancy && hdScreen != null && loadTiles() ? fieldBitmap(hdScreen) : -1;
       if (fieldCode >= 0) {
-        fieldBuffer.rewind();
-        hdScreen.copyPixelsFromBuffer(fieldBuffer);
         loadCast();
       } else {
         buf.rewind();
@@ -697,7 +717,6 @@ public class Campaign extends Activity {
         loadField();
       } catch (IOException | OutOfMemoryError ex) {
         hdScreen = null;
-        fieldBuffer = null;
         Toast.makeText(Campaign.this, "Mapa clássico ativo. Arte HD indisponível.", Toast.LENGTH_LONG).show();
       }
     }
@@ -744,7 +763,8 @@ public class Campaign extends Activity {
       if (now - deadline > 70000000)
         deadline = now;
       boolean changed = false;
-      int budget = speed == 1 ? 4 : 2;
+      // Bound catch-up after a missed vsync. Leave time to compose the map.
+      int budget = speed == 1 ? 2 : 1;
       while (now >= deadline && budget-- > 0) {
         if (speed > 1)
           advance(mask | tap, speed - 1, fancy);
@@ -756,9 +776,10 @@ public class Campaign extends Activity {
         changed = true;
         if (++count % 180 == 0)
           persist();
+        if (System.nanoTime() - now > 8000000L) break;
       }
       if (now >= deadline)
-        deadline = now + 16742706;
+        deadline += ((now - deadline) / 16742706 + 1) * 16742706;
       if (changed) {
         present();
         invalidate();

@@ -2,6 +2,11 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.16
+
+- O mapa HD reaproveita o terreno já desenhado durante a caminhada. Água, clima e personagens continuam animados. A preparação das texturas de cada região roda em segundo plano.
+- Revisamos 72 folhas de NPCs a partir da arte do jogo. Ajustamos proporções, apoio dos pés e movimento da cabeça e recuperamos detalhes de roupas e acessórios. Os personagens com folhas próprias da versão 0.15 mantêm seus desenhos.
+
 ## Versão 0.15
 
 - **Blue, Green, Professor Carvalho e Misty usam as próprias folhas de arte** (`docs/folha-*.jpg`), parados e andando em quatro direções. A Green também corre, pedala, pesca e surfa com o desenho da folha.

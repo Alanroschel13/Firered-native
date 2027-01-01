@@ -16,8 +16,38 @@ static int fieldMatches,fieldUnknown;   // pixels taken from the atlas, blocks n
 
 // Two primary tilesets stay loaded; secondary ones rotate through the rest.
 #define FIELD_SETS 7
-static struct { unsigned address; int count, stamp; uint32_t *pixels; } fieldSets[FIELD_SETS];
+static struct { unsigned address; int count, stamp; uint32_t *pixels; jobject ref; } fieldSets[FIELD_SETS];
 static int fieldClock;
+// World coordinates wrap at 1024 HD pixels. Transparent zero means that a
+// pixel has not been shaded yet. Never store actors, UI, weather or water.
+static uint32_t terrain[1024][1024];
+static unsigned artRevision;
+#ifdef TEST_JNI
+static int grassSamples;
+#endif
+static bool invalidateTerrain(unsigned layout,const short ids[256],const uint32_t* paint[256]){
+ static short old[256];
+ static const uint32_t* paintings[256];
+ static unsigned lastLayout,lastArt;
+ bool reset=layout!=lastLayout||lastArt!=artRevision;
+ uint8_t dirty[256]={0};
+ bool changed=false;
+ for(int i=0;i<256;i++){
+  if(!reset&&old[i]==ids[i]&&paintings[i]==paint[i])continue;
+  changed=true;
+  old[i]=ids[i];paintings[i]=paint[i];
+  // The shadow reaches down/right, and grass checks all four neighbours.
+  for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
+   dirty[((i+dy*16)&240)|((i+dx)&15)]=1;
+ }
+ if(changed){
+  for(int i=0;i<256;i++)if(dirty[i])
+   for(int y=0;y<64;y++)memset(&terrain[(i>>4)*64+y][(i&15)*64],0,64*sizeof(uint32_t));
+  lastLayout=layout;lastArt=artRevision;
+ }
+ return changed;
+}
+
 
 static uint32_t rom32(const uint8_t* rom,unsigned p){
  uint32_t v;memcpy(&v,rom+(p&0xffffff),4);return v;
@@ -44,30 +74,48 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldNeeds(JNIEnv* e,jclass c){
  if(fieldSlot(b)<0)return b-tableShift;
  return 0;
 }
-JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldTiles(JNIEnv* e,jclass c,jint address,jintArray data){
- // Input: 16 blocks per row. Stored one block after the other.
- int n=(*e)->GetArrayLength(e,data)/4096;
- if(n<1||n>640||n%16)return 0;
- int k=-1;
- for(int i=0;i<FIELD_SETS;i++)if(!fieldSets[i].pixels){k=i;break;}
- if(k<0){
-  k=0;
-  for(int i=1;i<FIELD_SETS;i++)if(fieldSets[i].stamp<fieldSets[k].stamp)k=i;
+// Worker thread. No shared state and no multi-megabyte critical array pin.
+JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldPrepare(JNIEnv* e,jclass c,jintArray data,jobject buffer){
+ int size=(*e)->GetArrayLength(e,data);
+ if(!size||size>640*4096||size%65536||(*e)->GetDirectBufferCapacity(e,buffer)!=size*4)return 0;
+ uint32_t *out=(*e)->GetDirectBufferAddress(e,buffer);
+ jint *row=malloc(65536*sizeof(jint));
+ if(!row||!out){free(row);return 0;}
+ for(int start=0;start<size;start+=65536){
+  (*e)->GetIntArrayRegion(e,data,start,65536,row);
+  if((*e)->ExceptionCheck(e)){free(row);return 0;}
+  for(int i=0;i<16;i++)for(int y=0;y<64;y++)
+   memcpy(out+start+i*4096+y*64,row+y*1024+i*64,256);
  }
- uint32_t *out=realloc(fieldSets[k].pixels,n*4096*4);
- if(!out)return 0;
- fieldSets[k].pixels=out;fieldSets[k].address=0;
- jint *in=(*e)->GetPrimitiveArrayCritical(e,data,NULL);
- if(!in)return 0;
- for(int i=0;i<n;i++)for(int y=0;y<64;y++)
-  memcpy(out+i*4096+y*64,in+(i/16*64+y)*1024+i%16*64,256);
- (*e)->ReleasePrimitiveArrayCritical(e,data,in,JNI_ABORT);
- fieldSets[k].address=address+tableShift;fieldSets[k].count=n;fieldSets[k].stamp=++fieldClock;
+ free(row);
+ return 1;
+}
+// UI thread. Keep the direct buffer alive exactly as long as its cache entry.
+JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldInstall(JNIEnv* e,jclass c,jint address,jobject buffer){
+ jlong size=(*e)->GetDirectBufferCapacity(e,buffer);
+ if(size<=0||size>640*16384||size%262144)return 0;
+ uint32_t *pixels=(*e)->GetDirectBufferAddress(e,buffer);
+ if(!pixels)return 0;
+ int k=0;
+ for(int i=0;i<FIELD_SETS;i++){
+  if(!fieldSets[i].pixels){k=i;break;}
+  if(fieldSets[i].stamp<fieldSets[k].stamp)k=i;
+ }
+ jobject ref=(*e)->NewGlobalRef(e,buffer);
+ if(!ref)return 0;
+ if(fieldSets[k].ref)(*e)->DeleteGlobalRef(e,fieldSets[k].ref);
+ fieldSets[k].ref=ref;
+ fieldSets[k].pixels=pixels;
+ fieldSets[k].address=address+tableShift;
+ fieldSets[k].count=size/16384;
+ fieldSets[k].stamp=++fieldClock;
+ artRevision++;
  return 1;
 }
 // Art 0: four 256x256 materials in a 512x512 sheet. Art 1: the town painting.
 JNIEXPORT void JNICALL Java_br_firered_Campaign_fieldArt(JNIEnv* e,jclass c,jintArray data,jboolean town){
  int n=(*e)->GetArrayLength(e,data);
+ artRevision++;
  if(town){
   if(n==TOWN_W*TOWN_H)(*e)->GetIntArrayRegion(e,data,0,n,(jint*)fieldTown);
   return;
@@ -193,6 +241,10 @@ static void fieldGrow(const uint32_t* in,int w,int h,uint32_t* out){
  for(int y=0;y<h;y++){
   const uint32_t *r=in+y*w,*up=y?r-w:r,*dn=y<h-1?r+w:r;
   uint32_t *a=out+2*y*2*w,*b=a+2*w;
+  // An empty scanline has identical left/right neighbours at every pixel.
+  int nonzero=0;
+  while(nonzero<w&&!r[nonzero])nonzero++;
+  if(nonzero==w){memset(a,0,4*w*sizeof(*a));continue;}
   for(int x=0;x<w;x++){
    uint32_t p=r[x],B=up[x],H=dn[x],D=x?r[x-1]:p,F=x<w-1?r[x+1]:p;
    if(B!=H&&D!=F){
@@ -202,16 +254,13 @@ static void fieldGrow(const uint32_t* in,int w,int h,uint32_t* out){
  }
 }
 #include "actors.h"
-JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jobject buffer){
+static int composeField(uint32_t* dst){
  if(!core||!fieldLoaded||biome>=0)return -1;
  struct GBA* g=core->board;
  const uint16_t* io=g->memory.io;
  if((io[0]&0x1ec7)!=0x1e40||(io[5]&0xffbf)!=0x1d01||(io[6]&0xffbf)!=0x1c02||
     (io[7]&0xffbf)!=0x1e03||io[10]!=io[12]||io[11]!=io[13]||
     io[10]!=io[14]||io[11]!=io[15])return -1;
- if((*e)->GetDirectBufferCapacity(e,buffer)<FIELD_W*FIELD_H*4)return -1;
- uint32_t *dst=(*e)->GetDirectBufferAddress(e,buffer);
- if(!dst)return -1;
  unsigned primary,secondary,layout=fieldLayout(g,&primary,&secondary);
  if(!layout)return -1;
  int first=fieldSlot(primary),second=fieldSlot(secondary);
@@ -266,21 +315,30 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
  }
  fieldMatches=matches;
  if(matches<2400)return -1;
- fieldGrow(over,240,160,mid);fieldGrow(mid,480,320,top4);
- // Objects cast a soft shadow down and to the right. Half resolution, with a
- // margin for objects just outside the screen.
- enum { SW=480+16, SH=320+16 };
- static uint8_t solid[SH][SW],shade[SH][SW];
- for(int y=0;y<SH;y++){
-  int w=(y*2-32+sy*4)&1023;
-  for(int x=0;x<SW;x++){
-   int u=(x*2-32+sx*4)&1023,i=(w>>6)*16+(u>>6);
-   solid[y][x]=art[i]&&!paint[i]&&!(art[i][(w&63)*64+(u&63)]>>24);
-  }
+ bool overlay=matches<38400;
+ if(overlay){fieldGrow(over,240,160,mid);fieldGrow(mid,480,320,top4);}
+#ifdef TEST_JNI
+ // Sample visible tall grass independently of JPEG colours and cache hits.
+ grassSamples=0;
+ for(int y=8;y<FIELD_H;y+=16)for(int x=8;x<FIELD_W;x+=16){
+  if(overlay&&top4[y*FIELD_W+x])continue;
+  int u=(x+sx*4)&1023,w=(y+sy*4)&1023,i=(w>>6)*16+(u>>6);
+  if(!paint[i]&&art[i]&&((art[i][(w&63)*64+(u&63)]>>24)&7)==MAT_TALL)grassSamples++;
  }
- memset(shade,0,sizeof shade);
- for(int y=8;y<SH;y++)for(int x=8;x<SW;x++)
-  shade[y][x]=solid[y-2][x-2]+solid[y-4][x-4]+solid[y-6][x-6]+solid[y-8][x-8];
+#endif
+ bool changed=invalidateTerrain(layout,ids,paint);
+ // Shadows travel with the 16x16 ring, not the camera. One mask per
+ // ring update is enough for every intermediate pixel of a walking step.
+ static uint8_t solid[512][512],shade[512][512];
+ if(changed){
+  for(int y=0;y<512;y++)for(int x=0;x<512;x++){
+   int i=(y>>5)*16+(x>>5);
+   solid[y][x]=art[i]&&!paint[i]&&!(art[i][(y&31)*128+(x&31)*2]>>24);
+  }
+  for(int y=0;y<512;y++)for(int x=0;x<512;x++)
+   shade[y][x]=solid[(y+510)&511][(x+510)&511]+solid[(y+508)&511][(x+508)&511]+
+               solid[(y+506)&511][(x+506)&511]+solid[(y+504)&511][(x+504)&511];
+ }
  int gain[3],offset[3];
  bool tone=fieldTone(g,rom,primary,secondary,gain,offset);
  int drift=animFrame/3,swell=(int)(6*sinf(animFrame*.021f));
@@ -288,16 +346,21 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
   int w=(y+sy*4)&1023,row=(w>>6)*16;
   uint32_t *line=dst+y*FIELD_W;
   const uint32_t *front=top4+y*FIELD_W;
-  const uint8_t *s0=shade[y/2+16]+16,*s1=y/2+17<SH?shade[y/2+17]+16:s0,*s2=shade[y/2+15]+16;
+  int sy2=w>>1;
+  const uint8_t *s0=shade[sy2],*s1=y<638?shade[(sy2+1)&511]:s0,*s2=shade[(sy2+511)&511];
   for(int x=0;x<FIELD_W;x++){
-   if(front[x]){line[x]=front[x];continue;}
+   if(overlay&&front[x]){line[x]=front[x];continue;}
    int u=(x+sx*4)&1023,i=row+(u>>6);
+   // Last two pixels use a clamped shadow sample at the viewport edge.
+   bool reuse=!tone&&x<FIELD_W-2&&y<FIELD_H-2;
+   if(reuse&&terrain[w][u]){line[x]=terrain[w][u];continue;}
    int a=u&63,b=w&63;
    int R,G,B;
    if(paint[i]){
     uint32_t p=paint[i][b*TOWN_W+a];
     R=p>>16&255;G=p>>8&255;B=p&255;
     if(p>>24==MAT_WATER){
+     reuse=false;
      const int8_t* d=fieldDetail[MAT_WATER][(w+swell)&255][(u+drift)&255];
      R+=d[0];G+=d[1];B+=d[2];
     }
@@ -305,6 +368,7 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
     uint32_t p=art[i][b*64+a];
     int mat=p>>24&7;
     R=p>>16&255;G=p>>8&255;B=p&255;
+    if(mat==MAT_WATER)reuse=false;
     if(mat==MAT_TALL){
      // Ragged blades where a patch of tall grass meets another surface.
      int n=3+((a*37^(a>>2)*11)&7)+(a&1)*2,m=2+((b*29^(b>>1)*7)&5);
@@ -318,8 +382,8 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
                                   :fieldDetail[mat][w&255][u&255];
     if(R+G+B>90){R+=d[0];G+=d[1];B+=d[2];}
     if(mat!=MAT_OBJECT&&mat!=MAT_WATER){
-     int h=x/2;
-     int q=2*s0[h]+s0[h+(h<479)]+s0[h-1]+s1[h]+s2[h];   // 0..24
+     int h=u>>1;
+     int q=2*s0[h]+s0[(h+(x<958))&511]+s0[(h+511)&511]+s1[h]+s2[h];   // 0..24
      if(q){int f=256-q*4;R=R*f>>8;G=G*f>>8;B=B*f>>8;}
     }
    }else R=G=B=0;
@@ -327,6 +391,7 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
     R=(R*gain[0]+offset[0])>>8;G=(G*gain[1]+offset[1])>>8;B=(B*gain[2]+offset[2])>>8;
    }
    line[x]=fieldColor(R,G,B);
+   if(reuse)terrain[w][u]=line[x];
   }
  }
  drawCast(dst,tone,gain,offset);
@@ -334,7 +399,29 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
  for(int i=0;i<actorCount;i++)people+=actors[i].person;
  return people|(origin>=0?256:0);
 }
+#if defined(__ANDROID__) && !defined(TEST_JNI)
+#include <android/bitmap.h>
+// Draw directly into the mutable ARGB_8888 bitmap. Unlock even when a
+// transition or missing tileset makes the compositor return the GBA frame.
+JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldBitmap(JNIEnv* e,jclass c,jobject target){
+ if(!core||!fieldLoaded||biome>=0)return -1;
+ AndroidBitmapInfo info;
+ if(AndroidBitmap_getInfo(e,target,&info)!=ANDROID_BITMAP_RESULT_SUCCESS||
+    info.format!=ANDROID_BITMAP_FORMAT_RGBA_8888||info.width!=FIELD_W||
+    info.height!=FIELD_H||info.stride!=FIELD_W*4)return -1;
+ void* pixels=NULL;
+ if(AndroidBitmap_lockPixels(e,target,&pixels)!=ANDROID_BITMAP_RESULT_SUCCESS)return -1;
+ int result=pixels?composeField(pixels):-1;
+ AndroidBitmap_unlockPixels(e,target);
+ return result;
+}
+#endif
 #ifdef TEST_JNI
+JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jobject buffer){
+ if((*e)->GetDirectBufferCapacity(e,buffer)<FIELD_W*FIELD_H*4)return -1;
+ uint32_t* pixels=(*e)->GetDirectBufferAddress(e,buffer);
+ return pixels?composeField(pixels):-1;
+}
 #include "mapprobe.h"
-JNIEXPORT jint JNICALL Java_br_firered_Maps_stat(JNIEnv* e,jclass c,jint i){return i>2?actors[i-3].cell:i==2?actorCount:i?fieldUnknown:fieldMatches;}
+JNIEXPORT jint JNICALL Java_br_firered_Maps_stat(JNIEnv* e,jclass c,jint i){return i==-1?grassSamples:i>2?actors[i-3].cell:i==2?actorCount:i?fieldUnknown:fieldMatches;}
 #endif

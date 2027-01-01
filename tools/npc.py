@@ -329,6 +329,11 @@ def face(view, c):
         for ex, ey, rx, ry in EYES[view]:
             b.line(np.stack([ex + np.cos(t) * (rx + 7), ey + 2 + np.sin(t) * (ry + 2)], 1), g, 5, False)
         b.line([(328, 290), (378, 290)] if side else [(340, 296), (380, 296)], g, 5, False)
+    if c.get('smile') and not side:
+        b.dot(360, 342, 21, 11, skin)
+        b.line([(345, 338), (352, 344), (363, 345), (375, 338)], (119, 53, 45), 5)
+        for x in (291, 429):
+            b.dot(x, 321, 12, 5, tone(skin, .94))
     if c.get('beard'):
         k = c['beard']
         if side:
@@ -751,6 +756,11 @@ def torso(c, view, b):
         b.shape(curve([(270, 442, -.02), (450, 442, 0), (450, 462, .02), (270, 462, 0)]), c['belt'], 3.4, .6, clip=clip)
         if front and sum(c['belt']) < 400:
             b.shape(curve([(348, 441, 0), (372, 441, 0), (372, 463, 0), (348, 463, 0)]), (226, 190, 90), 3, .3)
+    if front and c.get('pocket'):
+        edge = ink(body, .62)
+        b.line([(392,395),(421,395),(420,417),(405,424),(392,417),(392,395)],edge,3)
+        b.line([(393,399),(420,399)],tone(body,1.15),4)
+        b.dot(405,409,3,3,(255,213,115))
     if c.get('zip') and front:
         b.shape(curve([(351, 356, 0), (369, 356, 0), (369, 462, 0), (351, 462, 0)]), c['zip'], 3, .3)
     if c.get('tie') and not view == 'up':
@@ -915,7 +925,11 @@ class Walker:
         under, self.head = head(c, view)
         if c.get('cape') and view != 'up':
             under = over(under, cape(c, view))
-        self.under = under
+        # Anchor at the chin. Keep the silhouette of children, narrow adult heads.
+        child = c.get('scale',1) <= .92
+        self.shape = (.99,1) if child else (.93,.965)
+        self.head = warp(self.head,200,306,sx=self.shape[0],sy=self.shape[1])
+        self.under = None if under is None else warp(under,200,306,sx=self.shape[0],sy=self.shape[1])
         b = Brush(view)
         torso(c, view, b)
         self.torso = b.a
@@ -970,7 +984,12 @@ class Walker:
             top = None if top is None else warp(top, cx, 500, sx=self.wide)
         if bow:
             body = warp(body, 200, 500, sy=.97)
-        return over(body, warp(self.head, 200, 300, dy=bob + bow * 22, sy=1 - bow * .05), top)
+        if not hasattr(self, "shape"):
+            return over(body, warp(self.head, 200, 300, dy=bob + bow*22, sy=1-bow*.05), top)
+        # Lengthen the torso and legs about the foot contact line.
+        stretch = 1.035 if self.shape[0] < .98 else 1
+        layers = over(body, warp(self.head, 200, 300, dx=f*3, dy=bob + bow*22, sy=1-bow*.05), top)
+        return warp(layers,200,500,sx=.96,sy=stretch)
 
     # ---------------------------------------------------------- poses especiais
     def parts(self, lean=0, bob=0):
@@ -1197,7 +1216,10 @@ def frame(walkers, c, task, big=False):
     c = w.c or c
     t = 2 * pi * (ph or 0)
     if kind == 'walk':
-        im = w.draw(sin(t) * .9, 5 * sin(t) ** 2)
+        if hasattr(w, 'shape'):
+            im = w.draw(sin(t) * .80, 3 * sin(t) ** 2)
+        else:
+            im = w.draw(sin(t) * .9, 5 * sin(t) ** 2)
     elif kind == 'run':
         im = w.draw(max(-1, min(1, sin(t) * 1.15)), -16 * abs(sin(t)) + 7)
     elif kind == 'raise':
