@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.23
+
+- **Proporção**: o personagem principal e todos os NPCs ficaram 20% menores, perto da altura das portas.
+
 ## Versão 0.22
 
 - **Corrida refeita** de Red e Green: joelhos e cotovelos dobram, o calcanhar sobe, os braços vão contra as pernas e o corpo sai do chão entre as passadas.

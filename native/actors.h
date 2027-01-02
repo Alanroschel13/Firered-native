@@ -371,6 +371,8 @@ static void drawCast(uint32_t* dst,bool tone,const int* gain,const int* offset){
    // Contact shadow on the ground.
    if(set==SET_SURF||set==SET_LIE||a->look->who==CAST-1||!strncmp(cast[a->look->who].sheet,"Swimmer",7)||!strcmp(cast[a->look->who].sheet,"TuberMWater"))continue;
    int cx=(a->x+a->look->w/2)*4,cy=(a->y+a->look->h-1)*4-4,rx=set==SET_BIKE||a->look->w==32?36:27,ry=11;
+   // People are drawn at 80%, see tools/Stature.java.
+   if(a->person){rx=rx*4/5;ry=9;}
    for(int y=cy-ry;y<=cy+ry;y++)for(int x=cx-rx;x<=cx+rx;x++){
     if((unsigned)x>=FIELD_W||(unsigned)y>=FIELD_H)continue;
     int d=(x-cx)*(x-cx)*256/(rx*rx)+(y-cy)*(y-cy)*256/(ry*ry);

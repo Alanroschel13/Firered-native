@@ -39,11 +39,12 @@ public class Maps {
         throw new AssertionError("Atlas " + Integer.toHexString(need));
     int code = Campaign.fieldFrame(field);
     for (int key; code >= 0 && (key = Campaign.fieldWants()) != 0; code = Campaign.fieldFrame(field))
-      if (!Campaign.fieldTiles(key, art(String.format("%08x", key), true)))
+      // The package leaves out the squares that a painting does not cover. CheckHD verifies which.
+      if (!new File(folder, String.format("%08x", key) + ".png").exists()) Campaign.fieldInstall(key, null);
+      else if (!Campaign.fieldTiles(key, art(String.format("%08x", key), true)))
         throw new AssertionError("Painting " + Integer.toHexString(key));
     for (String name; code >= 0 && (name = Campaign.fieldCast()) != null;) {
-      File f = new File("hd/people", name + ".png");
-      if (!f.exists()) f = new File(folder, "people/" + name + ".png");
+      File f = new File(folder, "people/" + name + ".png");   // at the size of the app, see tools/Stature.java
       BufferedImage b = ImageIO.read(f);
       int w = b.getWidth(), h = b.getHeight();
       if (!Campaign.fieldSheet(name, b.getRGB(0, 0, w, h, null, 0, w), w)) throw new AssertionError(name);

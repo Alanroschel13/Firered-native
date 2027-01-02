@@ -21,11 +21,12 @@ atlas=${HD_TILES:-build/hd}
 [ "$(ls "$atlas"/08*.jpg | wc -l)" -ge 55 ] || { echo "Gere os blocos com tools/tiles.py" >&2; exit 1; }
 mkdir -p "$tmp/assets/hd"
 mkdir -p "$tmp/assets/hd/people"
-cp hd/people/*.png "$atlas"/people/t*.png "$tmp/assets/hd/people/"
+cp "$atlas"/people/t*.png "$tmp/assets/hd/people/"
 cp hd/maps/078.jpg "$tmp/assets/hd/pallet.jpg"   # fundo da tela inicial
 cp hd/materials.png "$atlas"/08*.{jpg,png} "$tmp/assets/hd/"
 cp LICENSE-mGBA "$tmp/assets/"
-java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java tools/Materials.java tools/Paintings.java
+java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java tools/Materials.java tools/Paintings.java tools/Stature.java
+java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Stature hd/people "$tmp/assets/hd/people"
 java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Materials "$atlas" "$tmp/assets/hd"
 java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Paintings hd/maps "$tmp/assets/hd"
 java -Djava.awt.headless=true -cp "$tmp/packer" br.firered.PackArt "$tmp/assets/battle.rgb565"
