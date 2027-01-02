@@ -6,3 +6,5 @@
 *.jks
 *.keystore
 *.srm
+build/
+__pycache__/

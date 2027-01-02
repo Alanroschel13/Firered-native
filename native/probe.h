@@ -5,7 +5,7 @@ int probe(unsigned layout,const unsigned char* tiles,int scene){
  struct GBAVideoRenderer* r=g->video.renderer;
  unsigned char* v=(unsigned char*)g->video.vram;
  memcpy(v+0xd000,tiles,4096);
- g->memory.wram[0x36e18/4]=layout;
+ g->memory.wram[headerWord]=layout;
  biome=detect(v,g->memory.wram);
  if(biome!=scene)return -1;
  memset(atlas[scene],0x47,sizeof atlas[scene]);paintScene(scene,5);
@@ -25,6 +25,6 @@ int probe(unsigned layout,const unsigned char* tiles,int scene){
 #ifndef __ANDROID__
 int layoutAt(void){
  struct GBA* g=core->board;
- return g->memory.wram[0x36e18/4];
+ return g->memory.wram[headerWord];
 }
 #endif

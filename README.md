@@ -2,6 +2,82 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.25
+
+- **Evolução por troca na tradução**: a 0.24 recusava a ROM PT-BR, que tem rotinas alteradas. A busca agora depende de menos trechos iguais. Se algo ainda faltar, o aviso mostra um código.
+
+## Versão 0.24
+
+- **Evoluir Pokémon de troca**: ligue em **Menu → Cheats** e, no mapa, aperte **L e R juntos**. O primeiro da equipe que evolui por troca evolui com a cena original. Quem precisa de item, como Onix, deve estar segurando o item, que é gasto. Com o cheat ligado, L e R não abrem a Ajuda no mapa.
+
+## Versão 0.23
+
+- **Proporção**: o personagem principal e todos os NPCs ficaram 20% menores, perto da altura das portas.
+
+## Versão 0.22
+
+- **Corrida refeita** de Red e Green: joelhos e cotovelos dobram, o calcanhar sobe, os braços vão contra as pernas e o corpo sai do chão entre as passadas.
+
+## Versão 0.21
+
+- **Todas as cidades de Kanto pintadas**: Viridian, Vermilion, Lavender, Celadon, Fuchsia, Cinnabar e Saffron se juntam a Pallet, Pewter e Cerulean.
+- As rotas reaproveitam 1.595 blocos dessas pinturas.
+
+## Versão 0.20
+
+- **Cerulean pintada no Nano Banana** a partir do mapa exportado do jogo, com Pewter como referência de estilo.
+- Montanhas, entradas de caverna, cercas brancas, sebes e margens de Cerulean passam para os outros mapas. Os blocos reaproveitados subiram de 340 para 809.
+
+## Versão 0.19
+
+- **Pewter usa a pintura completa** feita a partir do mapa exportado do jogo. O aplicativo aceita agora uma pintura por mapa, carregada aos poucos em volta da câmera.
+- Os desenhos de Pewter (árvores, Centro Pokémon, loja, ginásio, toras, barrancos, arbustos, placas e flores) passam a valer em todas as cidades e rotas que usam os mesmos blocos. Grama, terra e calçamento também vêm dessa pintura.
+
+## Versão 0.18
+
+O mapa HD usa materiais de Pallet em telhados, arbustos, placas, cercas, grama e caminhos. A aplicação é feita durante a montagem do APK. Veja os [detalhes de cobertura](CONTINUIDADE.md).
+
+## Versão 0.17
+
+Nove folhas de personagens receberam novos cortes de cabelo com base nos sprites de mapa de FireRed. A [tabela de referências](CONTINUIDADE.md) indica o original de cada desenho.
+
+## Versão 0.16
+
+- O mapa HD reaproveita o terreno já desenhado durante a caminhada. Água, clima e personagens continuam animados. A preparação das texturas de cada região roda em segundo plano.
+- Revisamos 72 folhas de NPCs a partir da arte do jogo. Ajustamos proporções, apoio dos pés e movimento da cabeça e recuperamos detalhes de roupas e acessórios. Os personagens com folhas próprias da versão 0.15 mantêm seus desenhos.
+
+## Versão 0.15
+
+- **Blue, Green, Professor Carvalho e Misty usam as próprias folhas de arte** (`docs/folha-*.jpg`), parados e andando em quatro direções. A Green também corre, pedala, pesca e surfa com o desenho da folha.
+- **Brock, Lt. Surge, Erika, Koga, Sabrina, Blaine e Giovanni usam de frente a [folha dos líderes](docs/folha-lideres.jpg)**, com pose e acessórios. Costas e perfil, que a folha não traz, foram montados com a mesma arte recolorida.
+
+## Versão 0.14
+
+- **Todos os personagens usam a mesma arte do principal.** Os NPCs e a protagonista têm o corpo, o rosto, o traço e a animação da [folha de referência](docs/referencia-personagem.jpg), com cabelo, chapéu e roupa próprios.
+- **Bicicleta, pesca, surfe e itens** também usam o desenho da folha. Não há mais personagem em 3D.
+
+## Versão 0.13
+
+- **Personagem principal igual à [folha de referência](docs/referencia-personagem.jpg).** Andar e correr usam o próprio desenho da folha, animado por partes em quatro direções. Bicicleta, pesca e surfe usam a mesma cabeça.
+- **NPCs refeitos nesse estilo.** Cabeça menor e com queixo, olhos grandes, cabelo em mechas, bonés altos e contorno fino.
+
+## Versão 0.12
+
+- **Personagem principal refeito em 3D.** Andar, correr, pedalar, pescar e surfar usam um modelo próprio, visto do mesmo ângulo do cenário. A caminhada e a corrida têm passos intermediários, e o desenho original não reaparece ao correr.
+- **NPCs no mesmo estilo.** Os personagens da ROM usam o mesmo tipo de modelo, com roupas e cores próprias. Pokémon, itens e objetos do mapa também foram redesenhados.
+- **Interiores refeitos.** Casas, Centros Pokémon, lojas, ginásios, laboratórios e demais prédios ganharam pisos, paredes e móveis novos em 3D.
+
+Veja [como é feito e os limites](CONTINUIDADE.md).
+
+## Versão 0.11
+
+Todos os mapas usam a [referência visual aprovada](docs/referencia-hd.jpg), em estilo de maquete 3D vista de cima. Com **Menu → Mapa e batalhas → HD** ligado, os 364 mapas da ROM são desenhados com 64 × 64 pixels por bloco. Terra, grama, água, mato alto, árvores, flores e placas vêm da referência. Pallet usa a própria imagem. Prédios, móveis, cavernas e interiores foram redesenhados a partir da ROM com a mesma paleta, contornos suaves e sombras projetadas.
+
+- A variante sem ROM (**FireRed HD**) instala ao lado da versão anterior e pede o arquivo `.gba` na primeira abertura.
+- **Menu → Importar save (.sav)** recebe o arquivo criado por **Exportar save** em outra instalação.
+
+Veja [como a arte é produzida e os limites](CONTINUIDADE.md).
+
 ## Versão 0.10
 
 **Menu → Mapa e batalhas → HD** ativa a camada gráfica durante a campanha. Pallet usa o desenho aprovado. Os demais mapas recebem materiais compartilhados e mantêm detalhes da ROM. Veja a [cobertura e os limites da versão](CONTINUIDADE.md).

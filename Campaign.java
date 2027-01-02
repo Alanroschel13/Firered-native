@@ -13,15 +13,29 @@ import java.util.Arrays;
 
 public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
-  static native int fieldFrame(java.nio.ByteBuffer buffer);
-  static native void fieldArt(int[] data, boolean town);
+  static native int fieldBitmap(Bitmap target);
+  static native void fieldArt(int[] data);
+  static native int fieldNeeds();
+  static native int fieldWants();
+  static native void fieldDrop();
+  static native String fieldCast();
+  static native boolean fieldSheet(String name, int[] pixels, int width);
+  static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
+  static native boolean fieldInstall(int address, java.nio.ByteBuffer buffer);
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
   static native void setCheats(int mask);
+  static native int tradeNotice();
+  static native boolean replaceSave(byte[] save);
   static native byte[] capture();
   static native boolean restore(byte[] data);
   static native void advance(int keys, int extra, boolean fancy);
   static boolean ready;
+  private static final java.util.concurrent.ExecutorService ART_LOADER =
+      java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(() -> {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+        r.run();
+      }, "FieldArt"));
   Pad pad;
   AtomicFile file;
   byte[] saved = new byte[131072], next = new byte[131072];
@@ -51,9 +65,143 @@ public class Campaign extends Activity {
     loading.setText("FireRed  •  Carregando…");
     setContentView(loading);
     loading.post(() -> {
-      if (!isFinishing() && !isDestroyed())
+      if (isFinishing() || isDestroyed())
+        return;
+      if (Rom.present(this))
         openGame(loading);
+      else
+        askRom(loading, "Escolha a sua ROM FireRed PT-BR v1.1 (.gba)");
+      deliverPending();
     });
+  }
+  private static final int ROM = 42, IMPORT = 43;
+  private android.widget.TextView romView;
+  // Variante sem ROM: o arquivo é lido no aparelho e fica no espaço privado do app.
+  private void askRom(android.widget.TextView view, String message) {
+    romView = view;
+    view.setText(message + "\n\nToque aqui para selecionar o arquivo.");
+    view.setOnClickListener(v -> pick(ROM));
+  }
+  private void pick(int request) {
+    try {
+      startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                 .addCategory(Intent.CATEGORY_OPENABLE)
+                                 .setType("*/*"),
+          request);
+    } catch (android.content.ActivityNotFoundException e) {
+      toast("Seletor de arquivos indisponível.");
+    }
+  }
+  private void receiveRom(android.net.Uri source) {
+    android.widget.TextView view = romView;
+    view.setOnClickListener(null);
+    view.setText("Conferindo a ROM…");
+    new Thread(() -> {
+      boolean ok = false;
+      try {
+        ok = Rom.install(this, source);
+      } catch (IOException | SecurityException e) {
+        android.util.Log.e("FireRed", "ROM", e);
+      }
+      final boolean done = ok;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed())
+          return;
+        if (done)
+          openGame(view);
+        else
+          askRom(view, "Este arquivo não é a FireRed PT-BR v1.1 esperada.");
+      });
+    }).start();
+  }
+  // Resultado do seletor que chegou antes de o jogo estar pronto (Activity recriada).
+  private int pendingRequest;
+  private android.net.Uri pendingUri;
+  private void deliver(int request, android.net.Uri source) {
+    if (request == ROM && !ready && romView != null) {
+      pendingUri = null;
+      receiveRom(source);
+    } else if (request == IMPORT && ready && pad != null) {
+      pendingUri = null;
+      receiveSave(source);
+    } else {
+      pendingRequest = request;
+      pendingUri = source;
+    }
+  }
+  private void deliverPending() {
+    if (pendingUri != null)
+      deliver(pendingRequest, pendingUri);
+  }
+  private File previousSave() {
+    return new File(getFilesDir(), "campanha.anterior.sav");
+  }
+  private void importMenu() {
+    if (!previousSave().exists()) {
+      pick(IMPORT);
+      return;
+    }
+    pauseGame();
+    dialog(new AlertDialog.Builder(this)
+               .setTitle("Importar save")
+               .setItems(new String[] {"Escolher arquivo .sav", "Restaurar save anterior à importação"},
+                   (d, i) -> {
+                     if (i == 0)
+                       pick(IMPORT);
+                     else
+                       receiveSave(android.net.Uri.fromFile(previousSave()));
+                   }));
+  }
+  private void receiveSave(android.net.Uri source) {
+    new Thread(() -> {
+      byte[] data = null;
+      try (InputStream raw = getContentResolver().openInputStream(source)) {
+        if (raw != null)
+          data = SaveFile.read(raw);
+      } catch (IOException | SecurityException e) {
+        android.util.Log.w("FireRed", "Save", e);
+      }
+      final byte[] found = data;
+      runOnUiThread(() -> {
+        if (isFinishing() || isDestroyed() || pad == null)
+          return;
+        if (found == null)
+          toast("Este arquivo não é um save da FireRed. Nada foi alterado.");
+        else
+          confirmSave(found);
+      });
+    }).start();
+  }
+  private void confirmSave(byte[] data) {
+    if (current != null)
+      current.dismiss();
+    pauseGame();
+    dialog(new AlertDialog.Builder(this)
+               .setTitle("Importar save?")
+               .setMessage("O save atual do app será substituído e o jogo voltará à tela inicial. "
+                   + "Os espaços de estado não mudam. Dá para desfazer em Importar save.")
+               .setPositiveButton("Importar",
+                   (d, i) -> {
+                     // Só um save verdadeiro substitui a cópia guardada.
+                     if (SaveFile.valid(saved)) {
+                       AtomicFile copy = new AtomicFile(previousSave());
+                       FileOutputStream out = null;
+                       try {
+                         out = copy.startWrite();
+                         out.write(saved);
+                         copy.finishWrite(out);
+                       } catch (IOException e) {
+                         copy.failWrite(out);
+                         toast("Sem espaço para guardar o save atual. Nada foi alterado.");
+                         return;
+                       }
+                     }
+                     if (replaceSave(data)) {
+                       persist();
+                       toast("Save importado.");
+                     }
+                   })
+               .setNegativeButton("Cancelar", null));
   }
   private void openGame(android.widget.TextView loading) {
     stick = getPreferences(0).getBoolean("stick", false);
@@ -75,7 +223,7 @@ public class Campaign extends Activity {
       if (!ready) {
         stage = "ROM";
         byte[] rom = new byte[1 << 24];
-        try (DataInputStream in = new DataInputStream(getAssets().open("game.gba"))) {
+        try (DataInputStream in = new DataInputStream(Rom.open(this))) {
           in.readFully(rom);
         }
         stage = "cenários";
@@ -146,6 +294,12 @@ public class Campaign extends Activity {
   @Override
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (result == RESULT_OK && data != null && data.getData() != null) {
+      if (request == ROM || request == IMPORT) {
+        deliver(request, data.getData());
+        return;
+      }
+    }
     if (request != EXPORT || result != RESULT_OK || data == null || data.getData() == null
         || !ready)
       return;
@@ -219,7 +373,8 @@ public class Campaign extends Activity {
                .setItems(
                    new String[] {"Continuar", "Cheats  •  " + Integer.bitCount(cheats) + " ativos",
                        "Controles", "Mapa e batalhas • " + (fancy ? "HD" : "GBA"),
-                       "Exportar save (.sav)", "Explorar Pallet HD • prévia", "Sair do jogo"},
+                       "Exportar save (.sav)", "Importar save (.sav)", "Explorar Pallet HD • prévia",
+                       "Sair do jogo"},
                    (d, i) -> {
                      if (i == 1)
                        cheatsMenu();
@@ -232,8 +387,10 @@ public class Campaign extends Activity {
                      if (i == 4)
                        exportSave();
                      if (i == 5)
-                       startActivity(new Intent(this, Main.class));
+                       importMenu();
                      if (i == 6)
+                       startActivity(new Intent(this, Main.class));
+                     if (i == 7)
                        dialog(new AlertDialog.Builder(this)
                                   .setTitle("Sair da campanha?")
                                   .setMessage("O progresso que você não salvou pode ser perdido.")
@@ -249,7 +406,8 @@ public class Campaign extends Activity {
   void cheatsMenu() {
     String[] names = {"Sem encontros aleatórios", "Turbo A", "Ataque máximo", "Defesa máxima",
         "Velocidade máxima", "Precisão elevada", "Evasão elevada", "Dano extremo",
-        "EXP para toda a equipe", "EXP em dobro", "Captura 100%"};
+        "EXP para toda a equipe", "EXP em dobro", "Captura 100%",
+        "Evoluir Pokémon de troca (L+R)"};
     String[] details = {"Evita lutas ao caminhar e surfar. Treinadores continuam ativos.",
         "Segure A para repetir. Também confirma escolhas.",
         "Eleva o ataque físico e especial em batalha.",
@@ -259,7 +417,9 @@ public class Campaign extends Activity {
         "Aumenta muito o dano. Desligue antes de tentar capturar.",
         "Quem ficou no banco também recebe EXP. Exclui ovos, desmaiados e nível 100.",
         "Dobra a EXP recebida. Funciona junto com a EXP para toda a equipe.",
-        "Garante a captura com qualquer bola em encontros que permitem capturar."};
+        "Garante a captura com qualquer bola em encontros que permitem capturar.",
+        "No mapa, aperte L e R juntos. Evolui o primeiro da equipe que evolui por troca, como "
+            + "Kadabra. Alguns precisam segurar o item da troca. B cancela quando não gasta item."};
     android.widget.ScrollView scroll = new android.widget.ScrollView(this);
     android.widget.LinearLayout list = new android.widget.LinearLayout(this);
     list.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -307,6 +467,15 @@ public class Campaign extends Activity {
     current.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
       for (android.widget.Switch toggle : toggles) toggle.setChecked(false);
     });
+  }
+  /** Results of L+R, in the order of native/trade.h. */
+  void tradeMessage(int notice) {
+    String[] messages = {"", "Ninguém na equipe evolui por troca.",
+        "Falta segurar o item da troca. Onix, por exemplo, usa Revestimento Metálico.",
+        "Essa evolução precisa da Pokédex Nacional.",
+        "Evolução por troca indisponível nesta ROM. Código " + (notice >> 4) + "."};
+    int kind = notice & 15;
+    if (kind > 0 && kind < messages.length) Toast.makeText(this, messages[kind], Toast.LENGTH_LONG).show();
   }
   void controls() {
     boolean[] values = {stick, large, swap, haptics};
@@ -437,6 +606,13 @@ public class Campaign extends Activity {
     }
     super.onPause();
   }
+  @Override
+  public void onTrimMemory(int level) {
+    super.onTrimMemory(level);
+    if (pad == null || level < TRIM_MEMORY_RUNNING_LOW) return;
+    fieldDrop();
+    if (level < TRIM_MEMORY_UI_HIDDEN) pad.paintAfter = android.os.SystemClock.uptimeMillis() + 30000;
+  }
   class Pad extends ConsoleView implements Choreographer.FrameCallback {
     Bitmap screen = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565);
     short[] video = new short[38400], sound = new short[8192];
@@ -446,43 +622,129 @@ public class Campaign extends Activity {
     int mask, tap, count;
     boolean active;
 
-    Bitmap hdScreen, trainer;
-    java.nio.ByteBuffer fieldBuffer;
+    Bitmap hdScreen;
     final Paint hdPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-    final Rect[] poses = new Rect[9];
     int fieldCode = -1;
     Bitmap readField(String asset) throws IOException {
-      try (InputStream in = getAssets().open("hd/" + asset + ".png")) {
-        Bitmap b = BitmapFactory.decodeStream(in);
+      BitmapFactory.Options plain = new BitmapFactory.Options();
+      plain.inScaled = false;
+      try (InputStream in = getAssets().open("hd/" + asset)) {
+        Bitmap b = BitmapFactory.decodeStream(in, null, plain);
         if (b == null) throw new IOException(asset);
         return b;
       }
     }
+    int[] readColors(String asset) throws IOException {
+      Bitmap b = readField(asset);
+      int w = b.getWidth(), h = b.getHeight();
+      int[] colors = new int[w * h];
+      b.getPixels(colors, 0, w, 0, 0, w, h);
+      b.recycle();
+      return colors;
+    }
+    // Colour from the .jpg, material number (times 32) from the .png.
+    int[] readTiles(String name) throws IOException {
+      int[] colors = readColors(name + ".jpg");
+      Bitmap mask = readField(name + ".png");
+      try {
+        int w = mask.getWidth(), h = mask.getHeight();
+        if (colors.length != w * h) throw new IOException(name);
+        // A whole primary material mask would allocate another 10 MiB.
+        int[] kinds = new int[w * 16];
+        for (int y = 0; y < h; y += 16) {
+          int rows = Math.min(16, h - y);
+          mask.getPixels(kinds, 0, w, 0, y, w, rows);
+          int start = y * w;
+          for (int i = 0; i < w * rows; i++)
+            colors[start + i] = colors[start + i] & 0xffffff | (kinds[i] >> 5 & 7 | kinds[i] >> 1 & 8 | (kinds[i] & 15) << 4) << 24;
+        }
+        return colors;
+      } finally {
+        mask.recycle();
+      }
+    }
+    int missing, loading, starved;
+    // Without memory the paintings wait and the atlases carry on.
+    long paintAfter;
+    // Atlases follow the tilesets of the current map. They are decoded in the
+    // background and stay in a small native cache. Until one is ready the
+    // original picture is shown.
+    boolean loadTiles() {
+      int need = fieldNeeds();
+      boolean ready = need == 0;
+      // Paintings of whole maps arrive square by square without holding the frame.
+      final int key = !ready ? need
+          : android.os.SystemClock.uptimeMillis() < paintAfter ? 0 : fieldWants();
+      if (key == 0 || key == missing || loading != 0) return ready;
+      loading = key;
+      ART_LOADER.execute(() -> {
+        java.nio.ByteBuffer tiles = null;
+        boolean full = false;
+        try {
+          int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", key));
+          java.nio.ByteBuffer output = java.nio.ByteBuffer.allocateDirect(source.length * 4);
+          if (fieldPrepare(source, output)) tiles = output;
+        } catch (OutOfMemoryError ex) {
+          full = true;
+          android.util.Log.w("FireRed", "Sem memória para " + Integer.toHexString(key));
+        } catch (IOException | RuntimeException ex) {
+          // Squares that a painting does not cover are not in the package.
+          if (key >>> 24 != 0) android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(key), ex);
+        }
+        final java.nio.ByteBuffer result = tiles;
+        final boolean noMemory = full;
+        runOnUiThread(() -> {
+          loading = 0;
+          if (pad != this || isDestroyed()) return;
+          if (noMemory) {
+            fieldDrop();
+            paintAfter = android.os.SystemClock.uptimeMillis() + 30000;
+            if (key >>> 24 != 0 && ++starved >= 3) missing = key;
+          } else if (key >>> 24 == 0) {
+            if (result == null || !fieldInstall(key, result)) fieldInstall(key, null);
+          } else if (result == null || !fieldInstall(key, result)) missing = key;
+          else starved = 0;
+        });
+      });
+      return ready;
+    }
+    boolean casting;
+    // Character sheets, read when someone new shows up on the map.
+    void loadCast() {
+      if (casting) return;
+      String name = fieldCast();
+      if (name == null) return;
+      casting = true;
+      ART_LOADER.execute(() -> {
+        int[] pixels = null;
+        int width = 0;
+        try {
+          Bitmap b = readField("people/" + name + ".png");
+          width = b.getWidth();
+          pixels = new int[width * b.getHeight()];
+          b.getPixels(pixels, 0, width, 0, 0, width, b.getHeight());
+          b.recycle();
+        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
+          android.util.Log.e("FireRed", "Personagem " + name, ex);
+        }
+        final int[] result = pixels;
+        final int columns = width;
+        runOnUiThread(() -> {
+          casting = false;
+          if (pad != this || isDestroyed()) return;
+          // Without art the game's own drawing stays.
+          if (result == null || !fieldSheet(name, result, columns)) fieldSheet(name, null, 0);
+        });
+      });
+    }
     void loadField() throws IOException {
-      for (String name : new String[]{"pallet", "materials"}) {
-        Bitmap b = readField(name);
-        int w = b.getWidth(), h = b.getHeight();
-        int[] colors = new int[w*h];
-        b.getPixels(colors, 0, w, 0, 0, w, h);
-        fieldArt(colors, name.equals("pallet"));
-        b.recycle();
-      }
-      trainer = readField("trainer");
-      int[] cells = {0, 3, 6, 1, 2, 4, 5, 7, 8};
-      for (int i = 0; i < cells.length; i++) {
-        int column = cells[i] % 3, row = cells[i] / 3;
-        int center = 220 + 405 * column - (row == 2 ? 5 : 0);
-        int bottom = 346 + row * 418 + (column == 0 ? 0 : 8);
-        poses[i] = new Rect(center - 120, bottom - 306, center + 120, bottom + 8);
-      }
-      fieldBuffer = java.nio.ByteBuffer.allocateDirect(960 * 640 * 4);
+      fieldArt(readColors("materials.png"));
       hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
     }
     void present() {
-      fieldCode = fancy && hdScreen != null ? fieldFrame(fieldBuffer) : -1;
+      fieldCode = fancy && hdScreen != null && loadTiles() ? fieldBitmap(hdScreen) : -1;
       if (fieldCode >= 0) {
-        fieldBuffer.rewind();
-        hdScreen.copyPixelsFromBuffer(fieldBuffer);
+        loadCast();
       } else {
         buf.rewind();
         screen.copyPixelsFromBuffer(buf);
@@ -490,11 +752,11 @@ public class Campaign extends Activity {
     }
     Pad() {
       super(Campaign.this);
+      fieldDrop();
       try {
         loadField();
       } catch (IOException | OutOfMemoryError ex) {
-        hdScreen = trainer = null;
-        fieldBuffer = null;
+        hdScreen = null;
         Toast.makeText(Campaign.this, "Mapa clássico ativo. Arte HD indisponível.", Toast.LENGTH_LONG).show();
       }
     }
@@ -541,7 +803,8 @@ public class Campaign extends Activity {
       if (now - deadline > 70000000)
         deadline = now;
       boolean changed = false;
-      int budget = speed == 1 ? 4 : 2;
+      // Bound catch-up after a missed vsync. Leave time to compose the map.
+      int budget = speed == 1 ? 2 : 1;
       while (now >= deadline && budget-- > 0) {
         if (speed > 1)
           advance(mask | tap, speed - 1, fancy);
@@ -553,10 +816,12 @@ public class Campaign extends Activity {
         changed = true;
         if (++count % 180 == 0)
           persist();
+        if (System.nanoTime() - now > 8000000L) break;
       }
       if (now >= deadline)
-        deadline = now + 16742706;
+        deadline += ((now - deadline) / 16742706 + 1) * 16742706;
       if (changed) {
+        tradeMessage(tradeNotice());
         present();
         invalidate();
       }
@@ -570,16 +835,6 @@ public class Campaign extends Activity {
         return;
       }
       canvas.drawBitmap(hdScreen, null, dst, hdPaint);
-      int pose = (fieldCode & 15) - 1;
-      if (pose < 0) return;
-      canvas.save();
-      canvas.translate(x + width / 2, y + height * 88 / 160);
-      canvas.scale(width / 240 * ((fieldCode & 16) != 0 ? -1 : 1), height / 160);
-      int covered = fieldCode >> 6;
-      if (covered > 0) canvas.clipRect(-10, -25, 10, -covered + .5f);
-      dst.set(-9.5f, -24, 9.5f, .85f);
-      canvas.drawBitmap(trainer, poses[pose], dst, hdPaint);
-      canvas.restore();
     }
     protected void onDraw(Canvas c) {
       c.drawColor(Deck.BACK);

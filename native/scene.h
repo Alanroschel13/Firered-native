@@ -3,16 +3,28 @@
 #include <string.h>
 uint16_t atlas[63][160][240],surface[160][240];
 int biome=-1,animFrame,enabledScene=1;
+// Data addresses. The defaults are the PT-BR translation. The original rev 1
+// has the same tables 0x120b8 bytes earlier and the map header 0x1c earlier.
+unsigned headerWord=0x36e18/4,tableShift=0x120b8;
+static bool looksReady;   // character list of actors.h, rebuilt for each ROM
+static void findTables(const unsigned char* rom){
+ uint32_t p;
+ memcpy(&p,rom+0x360cb4,4);
+ uint32_t w=0;
+ if(p>=0x082d0000&&p<0x08380000)memcpy(&w,rom+(p&0xffffff),4);
+ if(w&&w<200)return;
+ headerWord=0x36dfc/4;tableShift=0;
+}
 static int detect(const unsigned char* v,const uint32_t* ram){
  unsigned h=0;
  for(int i=0;i<1024;i++)h=31*h+v[0xd000+i];
  static const struct {uint32_t layout; int id;} locations[]={
 #include "locations.h"
  };
- const int i=0x36e18/4;
+ const int i=headerWord;
  int place=-1;
  for(unsigned n=0;n<sizeof locations/sizeof locations[0];n++)
-  if(locations[n].layout==ram[i]){place=locations[n].id;break;}
+  if(locations[n].layout==ram[i]+0x120b8-tableShift){place=locations[n].id;break;}
  unsigned type=ram[i+5]>>24;
  int outdoors=type>=1&&type<=3;
  switch(h){

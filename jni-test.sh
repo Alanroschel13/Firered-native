@@ -6,8 +6,9 @@ mkdir -p /tmp/jnicheck/include
 cp "$D/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/jni.h" /tmp/jnicheck/include/
 cp native/*.h /tmp/mgba/src/platform/libretro/
 bash core.sh jnicheck "-DCMAKE_C_FLAGS=-DTEST_JNI -I/tmp/jnicheck/include"
-java -jar "$D/ecj.jar" -8 -proc:none -d "$temp" tests/Campaign.java tools/PackArt.java
+java -jar "$D/ecj.jar" -8 -proc:none -d "$temp" tests/Campaign.java tests/Maps.java tools/PackArt.java
+bash hd-test.sh "$temp/hd"
 java -Djava.awt.headless=true -cp "$temp" br.firered.PackArt "$temp/frame.png.rgb565"
-java -Xcheck:jni -Djava.awt.headless=true -Djava.library.path=/tmp/jnicheck -cp "$temp" br.firered.Campaign "$1" "$temp/frame.png"
-java -Xcheck:jni -Djava.awt.headless=true -Djava.library.path=/tmp/jnicheck -cp "$temp" br.firered.Campaign "$1" "$temp/frame.png" cold
+java -Xcheck:jni -Dhd="$temp/hd" -Djava.awt.headless=true -Djava.library.path=/tmp/jnicheck -cp "$temp" br.firered.Campaign "$1" "$temp/frame.png"
+java -Xcheck:jni -Dhd="$temp/hd" -Djava.awt.headless=true -Djava.library.path=/tmp/jnicheck -cp "$temp" br.firered.Campaign "$1" "$temp/frame.png" cold
 echo "$temp/frame.png"

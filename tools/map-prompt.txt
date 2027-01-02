@@ -1,0 +1,11 @@
+COMO COMEÇAR
+
+Envie duas imagens por vez. Primeiro o mapa que será redesenhado, por exemplo 081_CeruleanCity.jpg. Depois, 078_Pallet_REFERENCIA.jpg. Use o texto abaixo. Mantenha o número do mapa no nome do resultado e salve o arquivo de maior resolução disponível. Se a ferramenta limitar as dimensões, preserve o enquadramento completo e a proporção. Não estique a imagem. Envie o arquivo original gerado de volta para conferência antes de repetir o processo em lote.
+
+TEXTO PARA O NANO BANANA
+
+Redesenhe a PRIMEIRA imagem como um único cenário 2D pintado à mão para um RPG visto de cima. Use a SEGUNDA imagem, Pallet, exclusivamente como guia de acabamento, escala dos detalhes, luz, pinceladas e paleta. Entregue uma única imagem do primeiro mapa completo, de borda a borda, com a mesma proporção e, se possível, as mesmas dimensões. Preserve a câmera e a posição exata de todos os elementos. Não recorte, não amplie, não gire e não acrescente moldura.
+
+Pinte a cena como um lugar contínuo. Dê às casas a mesma riqueza de Pallet, com telhas individuais, cumeeiras, beirais, tábuas, esquadrias claras, reflexos discretos no vidro e sombra sob o telhado. Conserve as silhuetas, as cores próprias dos prédios, os símbolos e a arquitetura da primeira imagem. Varie suavemente o verde do gramado e distribua tufos finos de forma orgânica. Faça bordas irregulares entre a grama e a terra batida, pequenas pedras esparsas, copas em camadas, arbustos com folhas visíveis, cercas e placas com volume. Siga a luz da referência, com sombras de contato suaves para baixo e à direita. Evite texturas repetidas, contorno preto grosso e aparência plástica.
+
+Mantenha exatamente onde estão cada soleira, escada, passagem, ponte, saída, faixa de grama alta, margem de água e limite de colisão. Preserve as larguras de todas as ruas. Não invente construções, vegetação que bloqueie o caminho ou objetos novos. Não copie o traçado de Pallet. Não inclua pessoas, criaturas, veículos móveis, itens coletáveis, textos novos, grade, interface ou marca d'água. Nos interiores e cavernas, aplique somente os materiais compatíveis com o local e mantenha as áreas vazias fora dos cômodos.

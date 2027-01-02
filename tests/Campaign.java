@@ -12,8 +12,20 @@ public class Campaign {
   static native int step(int key, short[] vision, short[] audio, boolean fancy);
   static native void backup(byte[] save);
   static native int fieldFrame(java.nio.ByteBuffer buffer);
-  static native void fieldArt(int[] data, boolean town);
+  static native void fieldArt(int[] data);
+  static native int fieldWants();
+  static native int fieldNeeds();
+  static native String fieldCast();
+  static native boolean fieldSheet(String name, int[] pixels, int width);
+  static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
+  static native boolean fieldInstall(int address, java.nio.ByteBuffer buffer);
+  static boolean fieldTiles(int address, int[] data) {
+    java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocateDirect(data.length * 4);
+    return fieldPrepare(data, buffer) && fieldInstall(address, buffer);
+  }
   static native void setCheats(int mask);
+  static native int tradeNotice();
+  static native boolean replaceSave(byte[] save);
   static native byte[] capture();
   static native boolean restore(byte[] data);
   static native void advance(int keys, int extra, boolean fancy);
@@ -46,12 +58,9 @@ public class Campaign {
       System.out.println("State restored across processes");
       return;
     }
-    java.nio.ByteBuffer field = java.nio.ByteBuffer.allocateDirect(960*640*4);
-    for (String path : new String[]{"docs/pallet-conceito.png", "hd/materials.png"}) {
-      BufferedImage source = ImageIO.read(new File(path));
-      int w = source.getWidth(), h = source.getHeight();
-      fieldArt(source.getRGB(0,0,w,h,null,0,w), path.startsWith("docs/"));
-    }
+    java.nio.ByteBuffer field = Maps.field;
+    Maps.folder = System.getProperty("hd", "build/hd");
+    fieldArt(Maps.art("materials", false));
     int houses=0, town=0, lab=0, hero=0;
     long samples = 0;
     for (String s : seq.split(" ")) {
@@ -68,14 +77,14 @@ public class Campaign {
         if (len < 0 || len > 8192 || (len & 1) != 0)
           throw new AssertionError();
         if (frames % 20 == 0) {
-          int code = fieldFrame(field);
+          int code = Maps.compose();
           if (code >= 0) {
             int map = java.nio.ByteBuffer.wrap(capture()).order(java.nio.ByteOrder.LITTLE_ENDIAN)
                 .getInt(0x21000 + 0x36e18);
             if (map == 0x82e7328 || map == 0x82e7424) houses++;
-            if (map == 0x82ef5e8 && (code & 32) != 0) town++;
+            if (map == 0x82ef5e8 && (code & 256) != 0) town++;
             if (map == 0x82e7790) lab++;
-            if ((code & 15) != 0) hero++;
+            if ((code & 255) != 0) hero++;
           }
         }
         frames++;
@@ -83,7 +92,7 @@ public class Campaign {
       }
     }
     System.out.println("HD houses / Pallet / lab / Red " + houses+" "+town+" "+lab+" "+hero);
-    if (houses==0 || town==0 || lab==0 || hero==0 || fieldFrame(field)!=-1)
+    if (houses==0 || town==0 || lab==0 || hero==0 || Maps.compose()!=-1)
       throw new AssertionError("Field coverage or lab battle");
     backup(save);
     ImageIO.write(dst, "png", new File(args[1]));
@@ -131,12 +140,12 @@ public class Campaign {
         for (int i = 0; i < n; i++) step(key == 'a' && i % 12 < 5 ? 256 : pad, frame, audio, true);
       }
       if (trial == 0) {
-        int code = fieldFrame(field);
+        int code = Maps.compose();
         if (code < 0 || (code & 15)==0) throw new AssertionError("Route field or Red");
-        int blades=0;
-        for(int i=0;i<960*640;i++) if(field.getInt(i*4)==0xbbdc77ff) blades++;
-        if(blades<100) throw new AssertionError("Missing tall grass");
-        System.out.println("HD grass highlights " + blades);
+        // JPEG atlases no longer contain the old procedural highlight colour.
+        int grass = Maps.stat(-1);
+        if (grass < 16) throw new AssertionError("Missing visible tall grass: " + grass);
+        System.out.println("HD grass samples " + grass);
         BufferedImage hd = new BufferedImage(960,640,BufferedImage.TYPE_INT_RGB);
         for (int i=0;i<960*640;i++) hd.setRGB(i%960,i/960,field.getInt(i*4)>>>8);
         ImageIO.write(hd,"png",new File(args[1]+".hd.png"));
@@ -152,7 +161,7 @@ public class Campaign {
       }
     }
     ImageIO.write(dst, "png", new File(args[1] + ".route.png"));
-    if (fieldFrame(field)!=-1) throw new AssertionError("Field covered wild battle");
+    if (Maps.compose()!=-1) throw new AssertionError("Field covered wild battle");
     short[] still = frame.clone();
     for (int i = 0; i < 20; i++) step(0, frame, audio, true);
     int ground = 0, wind = 0;

@@ -2,7 +2,72 @@
 
 Requer Bash, GCC, Make, CMake 3.30, JDK 21, zip e Git. Extraia em /tmp/build o Android Build Tools 35 (diretório android-15), SDK Platform 35 (android-35/android.jar), NDK r27c (android-ndk-r27c) e Eclipse ECJ 3.38.0 como ecj.jar. Use ambiente de build isolado com diretórios temporários livres. A ROM local deve ter SHA-1 51ab6d001412cdc3d6da16fb824ab8084123b1dd.
 
-Execute a partir da raiz do repositório.
+## Pinturas da versão 0.19
+
+```bash
+python3 tools/painting.py 80 docs/maps/080.jpg CENARIO_EXPORTADO.jpg ROM PESOS.pth
+python3 tools/paintings.py ROM_ORIGINAL_REV1 POKEFIRERED
+python3 tools/harvest.py ROM
+```
+
+O cenário exportado vem de `tools/MapExport.java`. Para pinturas feitas num quadro com margem ou recorte, acrescente `build/hd X,Y,LADO`, como mostra a tabela de `CONTINUIDADE.md`. Nos testes de mapas use uma pasta preparada com Materials e também com `br.firered.Paintings hd/maps "$dest"`.
+
+## Materiais da versão 0.18
+
+O `build.sh` prepara as texturas no diretório temporário do APK, sem alterar os originais. Para reproduzir o teste das texturas finais com o núcleo de host compilado por `jni-test.sh`, execute na raiz
+
+```bash
+dest=$(mktemp -d)
+cp build/hd/08*.{jpg,png} "$dest/"
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/Materials.java tools/Paintings.java tests/{Campaign,Maps}.java
+java -Xmx384m -cp "$dest" br.firered.Materials build/hd "$dest"
+java -Xmx384m -cp "$dest" br.firered.Paintings hd/maps "$dest"
+java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Maps /tmp/game.gba "$dest"
+```
+
+Sem o terceiro argumento, Maps testa os mesmos enquadramentos e dispensa gravar as 364 capturas. Use um diretório vazio como terceiro argumento para inspecioná-las.
+
+## Exportação para pintura de cenários
+
+A partir dos atlas finais da seção anterior, use a árvore de pret/pokefirered na revisão ce6406d8c2eaf46d543c8a2606de0c3cb1951982 para os nomes e eventos. Defina PRET com o caminho local. Mantenha o destino privado e fora do repositório. Requer Python 3.9+, NumPy e Pillow no host.
+
+```bash
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/MapExport.java tests/{Campaign,Maps}.java
+python3 tools/map-packs.py /tmp/game.gba "$PRET" "$dest" "$dest" /tmp/jnicheck /tmp/mapas-privados
+```
+
+Acrescente `--reuse` para reempacotar as imagens existentes em `renders` sem renderizar novamente. Não reutilize após trocar os atlas ou o núcleo. O índice de cada ZIP registra tamanho e escala. As posições em entradas-pret.csv são centros de blocos em pixels desde o canto superior esquerdo. Layouts compartilhados podem corresponder a vários mapas. Os eventos são referências do pret e podem divergir de ROMs alteradas.
+
+## Validação da versão 0.16
+
+Reaplique `core.patch` sobre uma cópia limpa do núcleo na revisão indicada abaixo e recompile para ARM64. O Android agora usa `libjnigraphics` para desenhar diretamente no bitmap. O teste de host usa um buffer direto e o mesmo compositor. Com os mapas gerados e o ambiente de compilação configurado, execute
+
+```bash
+python3 tests/NpcSheets.py
+bash jni-test.sh /tmp/game.gba
+bash maps-test.sh /tmp/game.gba
+java -jar /tmp/build/ecj.jar -8 -proc:none -d /tmp/bench16 tests/{Campaign,Maps,FrameTime}.java
+java -Djava.library.path=/tmp/jnicheck -cp /tmp/bench16 br.firered.FrameTime /tmp/game.gba build/hd
+```
+
+Compare as duas primeiras colunas da última saída com uma execução de referência usando os mesmos mapas. A mediana e o percentil 95 medem apenas a composição nativa após 32 quadros de aquecimento. Para comparar com a 0.15, compile FrameTime com as classes Campaign e Maps daquela versão e use o núcleo correspondente.
+
+## Arte dos mapas
+
+Com Python 3, `pip install torch numpy scipy pillow opencv-python-headless` e os pesos [RealESRGAN_x4plus_anime_6B.pth](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.2.4) (SHA-256 f872d837d3c90ed2e05227bed711af5671a6fd1c9f7d7e91c911a61f155e99da), execute:
+
+~~~sh
+python3 tools/reference.py   # só quando a referência mudar
+python3 tools/furniture.py build/furniture
+python3 tools/things.py "/caminho/jogo.gba" RealESRGAN_x4plus_anime_6B.pth build/hd
+python3 tools/tiles.py "/caminho/jogo.gba" RealESRGAN_x4plus_anime_6B.pth build/hd
+~~~
+
+Os móveis usam também `pip install bpy`. Leva cerca de dez minutos em quatro núcleos. Os personagens de `hd/people` já estão prontos. Para mudá-los, edite `tools/cast.py` (cores e peças), `tools/npc.py` (desenho), `tools/hero.py` (principal) ou `tools/sheets.py` (personagens com folha própria) e rode `tools/people.py`. Se a lista mudar, rode `python3 tools/actors.py PASTA_DO_POKEFIRERED`. Sem a tradução, a ROM `pokefirered_rev1.gba` compilada do pret/pokefirered (SHA-1 dd5945db9b930750cb39d00c84da8571feebf417) também serve, com os textos de placas em inglês.
+
+## Aplicativo
+
+Execute a partir da raiz do repositório. Sem argumento, `bash build.sh` gera FireRed-sem-ROM.apk, que pede a ROM no aparelho e usa o pacote br.firered.hd.
 
 ~~~sh
 git clone --depth 1 --branch 0.10.5 https://github.com/mgba-emu/mgba /tmp/mgba
@@ -43,4 +108,4 @@ A suíte de testes inclui tests/cheats.c com as 256 combinações simuladas dos 
 
 Na versão 0.7, tests/cheats.c também verifica os três novos efeitos com as 2.048 combinações de interruptores. O teste JNI duplica o inicial em uma cópia do estado da Rota 1 e verifica as quatro combinações de EXP. Para a captura, o teste despacha diretamente o comando de lançar uma Poké Bola e confere os scripts de falha, sucesso e bloqueio por treinador. Essa simulação não testa a interface da mochila ou o consumo da bola.
 
-Na versão 0.10, recopie native/*.h antes de compilar o núcleo Android e o de teste JNI. Execute jni-test.sh a partir da raiz, onde o teste encontra docs/pallet-conceito.png e hd/materials.png. Após compilar, execute `java tests/CheckHD.java FireRed.apk` com JDK 11 ou mais recente para conferir o atlas, as texturas e os dois conjuntos primários usados pelos layouts desta ROM.
+Ao alterar native/*.h, recopie os arquivos antes de compilar os núcleos. `bash maps-test.sh "/caminho/jogo.gba"` desenha todas as telas dos 364 mapas no emulador e falha se algum bloco ou personagem não for reconhecido. Aceita também a ROM original 1.1. `java tests/CheckHD.java FireRed.apk` confere o pacote.
