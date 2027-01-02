@@ -37,7 +37,7 @@ def tasks(name):
     for d in DIRS:
         t += [('idle', d, 0)] + [('walk', d, i / n) for i in range(n)]
     if name in PLAYERS:
-        t += [('run', d, i / 16) for d in DIRS for i in range(16)] + [('look', -1, 0), ('look', 1, 0)]
+        t += [('run', d, i / 24) for d in DIRS for i in range(24)] + [('look', -1, 0), ('look', 1, 0)]
     else:
         t += [('raise', 0, 0)]
     return t
@@ -79,7 +79,7 @@ def render(name):
         cells = hero.frames()
     elif name == 'Green':
         import sheets
-        cells = hero.frames(list(sheets.views(name).values()))
+        cells = hero.frames(list(sheets.views(name).values()), name)
     else:
         who = npc.walkers(who)
         cells = (npc.frame(who, c, t, big) for t in todo)

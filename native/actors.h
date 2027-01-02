@@ -145,7 +145,9 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldSheet(JNIEnv* e,jclass 
 }
 
 // Steps in between. A walk in the game is: step, together, other step, together.
-typedef struct { short who; int x,y,frame,age,beat,half,stamp; bool moving; } Track;
+// The run has its own clock: a whole cycle takes 24 frames, 0.4 s.
+#define RUN_CELLS 24
+typedef struct { short who; int x,y,frame,age,beat,half,stride,stamp; bool moving; } Track;
 static Track tracks[24];
 static int actorCell(int who,int frame,int x,int y){
  int set=cast[who].set,N=cast[who].cycle;
@@ -175,9 +177,8 @@ static int actorCell(int who,int frame,int x,int y){
  bool run=set==SET_PLAYER&&frame>=9&&frame<18,ran=set==SET_PLAYER&&t->frame>=9&&t->frame<18;
  if(frame!=t->frame){
   if(run){
-   int kind=(frame-9)%3;
-   if(kind)t->half=kind-1;
-   else t->half=ran&&(t->frame-9)%3?(t->frame-9)%3==1:0;
+   // Each game drawing lasts a few ticks. The run itself is one even cycle.
+   if(!ran)t->stride=t->half*RUN_CELLS/2;
    t->moving=true;
   }else if(frame>=3&&frame<9){
    t->half=(frame-3)&1;t->moving=true;
@@ -189,12 +190,11 @@ static int actorCell(int who,int frame,int x,int y){
   t->frame=frame;t->age=0;
  }else t->age+=steps;
  if(run){
-  int d=(frame-9)/3,kind=(frame-9)%3;
-  int tick=t->half*8+(kind?5+(t->age<2?t->age:2):t->age<4?t->age:4);
   // A run held against a wall keeps the same drawing for long.
-  return 3*(N+1)+d*16+tick;
+  if(t->age<12)t->stride+=steps;
+  return 3*(N+1)+(frame-9)/3*RUN_CELLS+t->stride%RUN_CELLS;
  }
- if(set==SET_PLAYER&&frame>=18)return 3*(N+1)+48+frame-18;
+ if(set==SET_PLAYER&&frame>=18)return 3*(N+1)+3*RUN_CELLS+frame-18;
  if(frame==9)return 3*(N+1);
  int d=frame<3?frame:(frame-3)/2;
  bool step=frame>=3;

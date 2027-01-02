@@ -104,7 +104,7 @@ O corpo 3D dos NPCs descrito aqui foi substituído na 0.14.
 
 A direção dos personagens é [docs/referencia-personagem.jpg](docs/referencia-personagem.jpg). Ela substitui a cabeça arredondada da 0.12.
 
-- `tools/hero.py` recorta tronco, braços e pernas da folha e gera o andar (16 passos) e o correr (16 passos) em frente, costas e perfil. Também fornece a cabeça para as poses de bicicleta, pesca, surfe e itens.
+- `tools/hero.py` recorta tronco, braços e pernas da folha e gera o andar (16 passos) em frente, costas e perfil. `tools/running.py` gera o correr (24 quadros): `GAIT` traz os ângulos de coxa, joelho e pé, e `swing` os do braço. No aplicativo a corrida tem relógio próprio, com um ciclo a cada 24 quadros (0,4 s), sem depender dos três desenhos do jogo. Também fornece a cabeça para as poses de bicicleta, pesca, surfe e itens.
 - `tools/doll.py` segue as medidas da folha: cerca de 23 pixels do GBA de altura, rosto com queixo, olhos pintados de frente e de perfil, boné alto. A câmera fica quase de frente, como na folha.
 - `tools/ink.py` desenha o contorno externo e as linhas entre as peças.
 - A protagonista feminina usa o modelo 3D, porque a folha só traz o personagem masculino.

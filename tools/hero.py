@@ -217,18 +217,16 @@ def cell(im, w=96, h=144, foot=16):
     return Image.fromarray(np.dstack([rgb, a]).clip(0, 255).astype(np.uint8), 'RGBA')
 
 
-def frames(views=None):
+def frames(views=None, who='Red'):
     """Mesma ordem de people.tasks('Red')."""
     views = views or [Front('down'), Front('up'), Side()]
-    out, run = [], []
+    from running import frames as running
+    out, run = [], running(views, who)
     for v in views:
         out.append(v.draw(0))
         for i in range(16):
             a = 2 * pi * i / 16
             out.append(v.draw(sin(a) * .9, bob=5 * sin(a) ** 2))
-        for i in range(16):
-            a = 2 * pi * i / 16
-            run.append(v.draw(max(-1, min(1, sin(a) * 1.15)), bob=-16 * abs(sin(a)) + 7, run=True, lean=7))
     still = views[0].draw(0)
     return [cell(f) for f in out + run + [still, still]]
 
