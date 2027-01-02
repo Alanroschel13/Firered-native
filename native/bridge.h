@@ -40,7 +40,7 @@ int playFrame(int input){
  }
  animFrame++;
  retro_run();
- if(call)tradeDone(fast);
+ if(call)tradeDone((uint8_t*)machine->memory.wram,fast);
  undoCheats(&changes);
  return biome;
 }

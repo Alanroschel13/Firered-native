@@ -473,8 +473,9 @@ public class Campaign extends Activity {
     String[] messages = {"", "Ninguém na equipe evolui por troca.",
         "Falta segurar o item da troca. Onix, por exemplo, usa Revestimento Metálico.",
         "Essa evolução precisa da Pokédex Nacional.",
-        "Evolução por troca indisponível nesta ROM."};
-    if (notice > 0 && notice < messages.length) toast(messages[notice]);
+        "Evolução por troca indisponível nesta ROM. Código " + (notice >> 4) + "."};
+    int kind = notice & 15;
+    if (kind > 0 && kind < messages.length) Toast.makeText(this, messages[kind], Toast.LENGTH_LONG).show();
   }
   void controls() {
     boolean[] values = {stick, large, swap, haptics};

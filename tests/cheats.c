@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include "../native/cheats.h"
+static unsigned tableShift;
 #include "../native/trade.h"
 
 int main(void) {
@@ -54,8 +55,8 @@ int main(void) {
   }
   // L+R without the routines: the game gets its buttons and the player a notice.
   bool call;
-  cheatMask = TRADE_EVOLUTION;
-  assert(tradeFrame(3072, NULL, ram, NULL, &call) == 3072 && !call && trade.notice == TRADE_UNAVAILABLE);
+  cheatMask = TRADE_EVOLUTION; trade.missing = NO_BEGIN;
+  assert(tradeFrame(3072, NULL, ram, NULL, &call) == 3072 && !call && trade.notice == (TRADE_UNAVAILABLE | NO_BEGIN << 4));
   cheatMask = 0; trade.notice = 0; trade.held = false;
   assert(tradeFrame(3072, NULL, ram, NULL, &call) == 3072 && !call && !trade.notice);
   puts("256 frame combinations and 2048 reward combinations OK");

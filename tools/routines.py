@@ -16,16 +16,11 @@ for line in subprocess.check_output(['arm-none-eabi-nm', pret / 'pokefirered_rev
 
 # bloco: início, fim, rotinas dentro dele, variáveis lidas dos ponteiros
 BLOCKS = [
-    ('FIELD', 'CleanupOverworldWindowsAndTilemaps', 'CB2_Overworld', 44,
-     ['CleanupOverworldWindowsAndTilemaps', 'CB1_Overworld', 'CB2_Overworld'], ['gMain', 'gQuestLogState', 'gPaletteFade']),
-    ('RETURN', 'CB2_ReturnToField', 'CB2_ReturnToFieldContinueScriptPlayMapMusic', 28,
-     ['CB2_ReturnToFieldContinueScriptPlayMapMusic'], []),
-    ('TARGET', 'GetEvolutionTargetSpecies', 'GetEvolutionTargetSpecies', 0x180, ['GetEvolutionTargetSpecies'], ['gEvolutionTable']),
+    ('CLEAN', 'CleanupOverworldWindowsAndTilemaps', 'CleanupOverworldWindowsAndTilemaps', 48, [], []),
+    ('BEGIN', 'BeginEvolutionScene', 'BeginEvolutionScene', 76, [], []),
     ('DEX', 'IsNationalPokedexEnabled', 'IsNationalPokedexEnabled', 62, [], ['gSaveBlock2Ptr']),
-    ('BEGIN', 'BeginEvolutionScene', 'BeginEvolutionScene', 76, ['BeginEvolutionScene'], []),
-    ('STONE', 'CB2_UseEvolutionStone', 'CB2_UseEvolutionStone', 80, [], ['gCB2_AfterEvolution', 'gPlayerParty']),
+    ('STONE', 'CB2_UseEvolutionStone', 'CB2_UseEvolutionStone', 80, [], ['gPlayerParty']),
     ('AVATAR', 'UpdatePlayerAvatarTransitionState', 'UpdatePlayerAvatarTransitionState', 68, [], ['gPlayerAvatar']),
-    ('LOCK', 'LockPlayerFieldControls', 'ArePlayerFieldControlsLocked', 60, [], ['sLockFieldControls']),
 ]
 
 def half(at): return struct.unpack_from('<H', rom, at)[0]
@@ -59,8 +54,6 @@ for tag, first, last, size, code, data in BLOCKS:
         fields.append((n, len(blocks) - 1, at[0] - start, 1))
     print(tag, len(p), 'livres', p.count(-1))
 out.append('static const struct{const int32_t* code;int size;}SIGNS[]={\n' + '\n'.join(blocks) + '\n};')
-short = lambda n: 'R_' + n
-out.append('enum{' + ','.join(short(f[0]) for f in fields) + ',ROUTINES};')
-out.append('// bloco, distância do início, 1 = ler o ponteiro que está ali')
-out.append('static const struct{uint8_t block;uint16_t at;uint8_t pointer;}PLACES[]={\n' + '\n'.join(f' {{{b},{a},{p}}}, // {n}' for n, b, a, p in fields) + '\n};')
+out.append('enum{' + ','.join('S_' + b[0] for b in BLOCKS) + '};')
+out.append('enum{' + ','.join(f'P_{n}={a}' for n, b, a, p in fields) + '};   // distância do ponteiro no bloco')
 (root / 'native/routines.h').write_text('\n'.join(out) + '\n')

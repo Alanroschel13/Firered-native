@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.25
+
+- **Evolução por troca na tradução**: a 0.24 recusava a ROM PT-BR, que tem rotinas alteradas. A busca agora depende de menos trechos iguais. Se algo ainda faltar, o aviso mostra um código.
+
 ## Versão 0.24
 
 - **Evoluir Pokémon de troca**: ligue em **Menu → Cheats** e, no mapa, aperte **L e R juntos**. O primeiro da equipe que evolui por troca evolui com a cena original. Quem precisa de item, como Onix, deve estar segurando o item, que é gasto. Com o cheat ligado, L e R não abrem a Ajuda no mapa.

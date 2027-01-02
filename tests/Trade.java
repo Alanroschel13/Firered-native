@@ -84,7 +84,7 @@ public class Trade {
   public static void main(String[] a) throws Exception {
     byte[] rom = Files.readAllBytes(Paths.get(a[0]));
     party = Integer.parseInt(a[2], 16);
-    objects = party == 0x24284 ? 0x36e38 : 0x36e38 + 0x18;
+    objects = party == 0x24284 ? 0x36e38 : 0x36e38 + 0x1c;
     if (!Campaign.boot(rom, new short[63 * 38400], Files.readAllBytes(Paths.get(a[1])))) throw new IOException("boot");
     if (a.length > 4) { Maps.folder = a[3]; Campaign.fieldArt(Maps.art("materials", false)); out = a[4]; }
     // Title, continue and the recap of the adventure.
@@ -127,7 +127,7 @@ public class Trade {
     mon(s, 0, 95, 199, "ONIX", false);
     check(press(s, 3072, 0, 80) == 3 && species(state(), 0) == 95 && item(state(), 0) == 199, "National Dex missing");
     // National Dex on: the mark in save block 2, the variable and the flag.
-    int pointers = 0x19000 + (party == 0x24284 ? 0x5008 : 0x5018);
+    int pointers = 0x19000 + (s.get(0x19000 + 0x500b) == 2 && s.get(0x19000 + 0x500f) == 2 ? 0x5008 : 0x5018);
     int one = WORK + (s.getInt(pointers) & 0x3ffff), two = WORK + (s.getInt(pointers + 4) & 0x3ffff);
     s.put(two + 27, (byte) 0xb9);
     s.putShort(one + 0x1000 + 2 * 0x4e, (short) 0x6258);
