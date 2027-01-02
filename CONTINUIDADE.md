@@ -1,5 +1,11 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.27
+
+O código em `native/nature.h` lê a personalidade da cópia exibida no resumo e usa o resto da divisão por 25. Converte a ordem interna dos atributos para a ordem das linhas e recolore texto e fundo no quadro RGB565 entregue ao Android. A ROM e o save ficam intactos. Os offsets e a paleta foram validados na PT-BR v1.1. Rever ambos ao trocar de tradução.
+
+Com as dependências do teste JNI instaladas, execute `NATURE_TEST=1 bash jni-test.sh caminho.gba`. O replay chega ao laboratório, abre Estatísticas e testa os 25 IDs em cópias temporárias do estado. O teste compara o quadro inteiro com uma referência neutra e exporta lonely.png. Falta conferir em celular físico e no resumo aberto pelo PC.
+
 ## Versão 0.26
 
 - Integra a 0.25 do Claude com os controles da branch perf-map. SELECT e START ficam abaixo de A/B, inclusive no modo invertido. Arrastar o direcional mantém o mesmo grupo de toque.

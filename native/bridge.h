@@ -1,6 +1,7 @@
 #include "scene.h"
 #include "cheats.h"
 #include "trade.h"
+#include "nature.h"
 static int buttons;
 uint16_t frame565[160*240];
 static int16_t pcm[8192];
@@ -143,6 +144,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_replaceSave(JNIEnv* e,jclass
 }
 JNIEXPORT jint JNICALL Java_br_firered_Campaign_step(JNIEnv* e,jclass cls,jint keys,jshortArray video,jshortArray audio,jboolean fancy){
  enabledScene=fancy;playFrame(keys);
+ natureLabels((const uint8_t*)((struct GBA*)core->board)->memory.wram, frame565);
  (*e)->SetShortArrayRegion(e,video,0,38400,(jshort*)frame565);
  (*e)->SetShortArrayRegion(e,audio,0,used,pcm);return used;
 }

@@ -119,6 +119,10 @@ public class Campaign {
       throw new AssertionError("Background did not return");
     System.out.println("Switch pixels " + old + " -> " + back);
     for (int i = 0; i < 7100; i++) step(i % 12 < 5 ? 256 : 0, frame, audio, true);
+    if (System.getProperty("natureState") != null) {
+      Files.write(Paths.get(System.getProperty("natureState")), capture());
+      return;
+    }
     ImageIO.write(dst, "png", new File(args[1] + ".end.png"));
     String walk =
         "d90 w100 l10 w15 d40 w120 l80 w20 u110 w25 u170 w22 r16 w24 u170 w75 d12 w18 r29 w24 u165 "

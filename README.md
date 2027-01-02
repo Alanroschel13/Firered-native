@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.27
+
+Na página Estatísticas do resumo, o nome em vermelho indica o atributo favorecido pela Nature e o azul indica o prejudicado. Lonely destaca Ataque em vermelho e Defesa em azul. HP, números e Natures neutras mantêm as cores originais. A mudança é visual e automática.
+
 ## Versão 0.26
 
 - Integra a 0.25 do Claude com os controles da branch perf-map. SELECT e START ficam abaixo de A/B, inclusive no modo invertido. Arrastar o direcional mantém o mesmo grupo de toque.
