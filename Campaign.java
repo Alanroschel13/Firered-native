@@ -25,6 +25,7 @@ public class Campaign extends Activity {
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
   static native void setCheats(int mask);
+  static native int tradeNotice();
   static native boolean replaceSave(byte[] save);
   static native byte[] capture();
   static native boolean restore(byte[] data);
@@ -405,7 +406,8 @@ public class Campaign extends Activity {
   void cheatsMenu() {
     String[] names = {"Sem encontros aleatórios", "Turbo A", "Ataque máximo", "Defesa máxima",
         "Velocidade máxima", "Precisão elevada", "Evasão elevada", "Dano extremo",
-        "EXP para toda a equipe", "EXP em dobro", "Captura 100%"};
+        "EXP para toda a equipe", "EXP em dobro", "Captura 100%",
+        "Evoluir Pokémon de troca (L+R)"};
     String[] details = {"Evita lutas ao caminhar e surfar. Treinadores continuam ativos.",
         "Segure A para repetir. Também confirma escolhas.",
         "Eleva o ataque físico e especial em batalha.",
@@ -415,7 +417,9 @@ public class Campaign extends Activity {
         "Aumenta muito o dano. Desligue antes de tentar capturar.",
         "Quem ficou no banco também recebe EXP. Exclui ovos, desmaiados e nível 100.",
         "Dobra a EXP recebida. Funciona junto com a EXP para toda a equipe.",
-        "Garante a captura com qualquer bola em encontros que permitem capturar."};
+        "Garante a captura com qualquer bola em encontros que permitem capturar.",
+        "No mapa, aperte L e R juntos. Evolui o primeiro da equipe que evolui por troca, como "
+            + "Kadabra. Alguns precisam segurar o item da troca. B cancela quando não gasta item."};
     android.widget.ScrollView scroll = new android.widget.ScrollView(this);
     android.widget.LinearLayout list = new android.widget.LinearLayout(this);
     list.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -463,6 +467,14 @@ public class Campaign extends Activity {
     current.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
       for (android.widget.Switch toggle : toggles) toggle.setChecked(false);
     });
+  }
+  /** Results of L+R, in the order of native/trade.h. */
+  void tradeMessage(int notice) {
+    String[] messages = {"", "Ninguém na equipe evolui por troca.",
+        "Falta segurar o item da troca. Onix, por exemplo, usa Revestimento Metálico.",
+        "Essa evolução precisa da Pokédex Nacional.",
+        "Evolução por troca indisponível nesta ROM."};
+    if (notice > 0 && notice < messages.length) toast(messages[notice]);
   }
   void controls() {
     boolean[] values = {stick, large, swap, haptics};
@@ -808,6 +820,7 @@ public class Campaign extends Activity {
       if (now >= deadline)
         deadline += ((now - deadline) / 16742706 + 1) * 16742706;
       if (changed) {
+        tradeMessage(tradeNotice());
         present();
         invalidate();
       }

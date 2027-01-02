@@ -24,6 +24,7 @@ public class Campaign {
     return fieldPrepare(data, buffer) && fieldInstall(address, buffer);
   }
   static native void setCheats(int mask);
+  static native int tradeNotice();
   static native boolean replaceSave(byte[] save);
   static native byte[] capture();
   static native boolean restore(byte[] data);
