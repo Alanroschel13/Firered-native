@@ -2,6 +2,11 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.19
+
+- **Pewter usa a pintura completa** feita a partir do mapa exportado do jogo. O aplicativo aceita agora uma pintura por mapa, carregada aos poucos em volta da câmera.
+- Os desenhos de Pewter (árvores, Centro Pokémon, loja, ginásio, toras, barrancos, arbustos, placas e flores) passam a valer em todas as cidades e rotas que usam os mesmos blocos. Grama, terra e calçamento também vêm dessa pintura.
+
 ## Versão 0.18
 
 O mapa HD usa materiais de Pallet em telhados, arbustos, placas, cercas, grama e caminhos. A aplicação é feita durante a montagem do APK. Veja os [detalhes de cobertura](CONTINUIDADE.md).

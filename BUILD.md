@@ -2,6 +2,16 @@
 
 Requer Bash, GCC, Make, CMake 3.30, JDK 21, zip e Git. Extraia em /tmp/build o Android Build Tools 35 (diretório android-15), SDK Platform 35 (android-35/android.jar), NDK r27c (android-ndk-r27c) e Eclipse ECJ 3.38.0 como ecj.jar. Use ambiente de build isolado com diretórios temporários livres. A ROM local deve ter SHA-1 51ab6d001412cdc3d6da16fb824ab8084123b1dd.
 
+## Pinturas da versão 0.19
+
+```bash
+python3 tools/painting.py 80 docs/maps/080.jpg CENARIO_EXPORTADO.jpg ROM PESOS.pth
+python3 tools/paintings.py ROM_ORIGINAL_REV1 POKEFIRERED
+python3 tools/harvest.py ROM
+```
+
+O cenário exportado vem de `tools/MapExport.java`. Nos testes de mapas use uma pasta preparada com Materials e também com `br.firered.Paintings hd/maps "$dest"`.
+
 ## Materiais da versão 0.18
 
 O `build.sh` prepara as texturas no diretório temporário do APK, sem alterar os originais. Para reproduzir o teste das texturas finais com o núcleo de host compilado por `jni-test.sh`, execute na raiz
@@ -9,8 +19,9 @@ O `build.sh` prepara as texturas no diretório temporário do APK, sem alterar o
 ```bash
 dest=$(mktemp -d)
 cp build/hd/08*.{jpg,png} "$dest/"
-java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/Materials.java tests/{Campaign,Maps}.java
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/Materials.java tools/Paintings.java tests/{Campaign,Maps}.java
 java -Xmx384m -cp "$dest" br.firered.Materials build/hd "$dest"
+java -Xmx384m -cp "$dest" br.firered.Paintings hd/maps "$dest"
 java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Maps /tmp/game.gba "$dest"
 ```
 

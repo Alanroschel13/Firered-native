@@ -41,8 +41,7 @@ public class People {
     byte[] rom = Files.readAllBytes(Paths.get(args[0]));
     Maps.folder = args[1];
     if (!Campaign.boot(rom, new short[63 * 38400], null)) throw new IOException("boot");
-    Campaign.fieldArt(Maps.art("materials", false), false);
-    Campaign.fieldArt(Maps.art("pallet", true), true);
+    Campaign.fieldArt(Maps.art("materials", false));
     Campaign.step(0, new short[38400], new short[8192], false);
     if (args.length < 4 || args[3].equals("0")) walk(rom);
     Set<Integer> who = new TreeSet<>();

@@ -29,7 +29,7 @@ public class Maps {
     if (mask) {
       Raster k = ImageIO.read(png).getRaster();
       int[] kind = k.getSamples(0, 0, w, h, 0, (int[]) null);
-      for (int i = 0; i < colors.length; i++) colors[i] = colors[i] & 0xffffff | kind[i] >> 5 << 24;
+      for (int i = 0; i < colors.length; i++) colors[i] = colors[i] & 0xffffff | (kind[i] >> 5 | kind[i] >> 1 & 8 | (kind[i] & 15) << 4) << 24;
     }
     return colors;
   }
@@ -38,6 +38,9 @@ public class Maps {
       if (!Campaign.fieldTiles(need, art(String.format("%08x", need), true)))
         throw new AssertionError("Atlas " + Integer.toHexString(need));
     int code = Campaign.fieldFrame(field);
+    for (int key; code >= 0 && (key = Campaign.fieldWants()) != 0; code = Campaign.fieldFrame(field))
+      if (!Campaign.fieldTiles(key, art(String.format("%08x", key), true)))
+        throw new AssertionError("Painting " + Integer.toHexString(key));
     for (String name; code >= 0 && (name = Campaign.fieldCast()) != null;) {
       File f = new File("hd/people", name + ".png");
       if (!f.exists()) f = new File(folder, "people/" + name + ".png");
@@ -64,8 +67,7 @@ public class Maps {
     ByteBuffer data = ByteBuffer.wrap(rom).order(ByteOrder.LITTLE_ENDIAN);
     folder = args[1];
     if (!Campaign.boot(rom, new short[63 * 38400], null)) throw new IOException("boot");
-    Campaign.fieldArt(art("materials", false), false);
-    Campaign.fieldArt(art("pallet", true), true);
+    Campaign.fieldArt(art("materials", false));
     short[] video = new short[38400], sound = new short[8192];
     Campaign.step(0, video, sound, false);
     int layouts = 0, screens = 0, unknown = 0, low = 0;

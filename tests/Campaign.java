@@ -12,7 +12,8 @@ public class Campaign {
   static native int step(int key, short[] vision, short[] audio, boolean fancy);
   static native void backup(byte[] save);
   static native int fieldFrame(java.nio.ByteBuffer buffer);
-  static native void fieldArt(int[] data, boolean town);
+  static native void fieldArt(int[] data);
+  static native int fieldWants();
   static native int fieldNeeds();
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
@@ -58,8 +59,7 @@ public class Campaign {
     }
     java.nio.ByteBuffer field = Maps.field;
     Maps.folder = System.getProperty("hd", "build/hd");
-    fieldArt(Maps.art("materials", false), false);
-    fieldArt(Maps.art("pallet", true), true);
+    fieldArt(Maps.art("materials", false));
     int houses=0, town=0, lab=0, hero=0;
     long samples = 0;
     for (String s : seq.split(" ")) {

@@ -18,9 +18,8 @@ public class CheckHD {
   }
   public static void main(String[] args) throws Exception {
     try (ZipFile apk = new ZipFile(args[0])) {
-      size(load(apk, "materials.png"), 512, 512, "materials");
+      size(load(apk, "materials.png"), 512, 768, "materials");
       size(load(apk, "pallet.jpg"), 1536, 1280, "pallet");
-      size(load(apk, "pallet.png"), 1536, 1280, "pallet mask");
       int people = 0;
       for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get("native/people.h"))) {
         String[] part = line.split("\"");

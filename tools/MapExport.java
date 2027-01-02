@@ -14,8 +14,7 @@ public final class MapExport {
         ByteBuffer data = ByteBuffer.wrap(rom).order(ByteOrder.LITTLE_ENDIAN);
         Maps.folder = args[1];
         if (!Campaign.boot(rom, new short[63*38400], null)) throw new IOException("boot");
-        Campaign.fieldArt(Maps.art("materials",false),false);
-        Campaign.fieldArt(Maps.art("pallet",true),true);
+        Campaign.fieldArt(Maps.art("materials",false));
         Campaign.step(0,new short[38400],new short[8192],false);
         BufferedReader input = new BufferedReader(new InputStreamReader(System.in,"UTF-8"));
         for (String line; (line=input.readLine())!=null;) {

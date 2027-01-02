@@ -14,8 +14,9 @@ import java.util.Arrays;
 public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int fieldBitmap(Bitmap target);
-  static native void fieldArt(int[] data, boolean town);
+  static native void fieldArt(int[] data);
   static native int fieldNeeds();
+  static native int fieldWants();
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
@@ -634,7 +635,7 @@ public class Campaign extends Activity {
           mask.getPixels(kinds, 0, w, 0, y, w, rows);
           int start = y * w;
           for (int i = 0; i < w * rows; i++)
-            colors[start + i] = colors[start + i] & 0xffffff | (kinds[i] >> 5 & 7) << 24;
+            colors[start + i] = colors[start + i] & 0xffffff | (kinds[i] >> 5 & 7 | kinds[i] >> 1 & 8 | (kinds[i] & 15) << 4) << 24;
         }
         return colors;
       } finally {
@@ -647,26 +648,30 @@ public class Campaign extends Activity {
     // original picture is shown.
     boolean loadTiles() {
       int need = fieldNeeds();
-      if (need == 0) return true;
-      if (need == missing || loading != 0) return false;
-      loading = need;
+      boolean ready = need == 0;
+      // Paintings of whole maps arrive square by square without holding the frame.
+      final int key = ready ? fieldWants() : need;
+      if (key == 0 || key == missing || loading != 0) return ready;
+      loading = key;
       ART_LOADER.execute(() -> {
         java.nio.ByteBuffer tiles = null;
         try {
-          int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", need));
+          int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", key));
           java.nio.ByteBuffer output = java.nio.ByteBuffer.allocateDirect(source.length * 4);
           if (fieldPrepare(source, output)) tiles = output;
         } catch (IOException | RuntimeException | OutOfMemoryError ex) {
-          android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(need), ex);
+          android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(key), ex);
         }
         final java.nio.ByteBuffer result = tiles;
         runOnUiThread(() -> {
           loading = 0;
           if (pad != this || isDestroyed()) return;
-          if (result == null || !fieldInstall(need, result)) missing = need;
+          if (key >>> 24 == 0) {
+            if (result == null || !fieldInstall(key, result)) fieldInstall(key, null);
+          } else if (result == null || !fieldInstall(key, result)) missing = key;
         });
       });
-      return false;
+      return ready;
     }
     boolean casting;
     // Character sheets, read when someone new shows up on the map.
@@ -698,8 +703,7 @@ public class Campaign extends Activity {
       });
     }
     void loadField() throws IOException {
-      fieldArt(readColors("materials.png"), false);
-      fieldArt(readTiles("pallet"), true);
+      fieldArt(readColors("materials.png"));
       hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
     }
     void present() {

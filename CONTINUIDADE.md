@@ -1,14 +1,27 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.19 — pinturas em qualquer mapa e blocos reaproveitados
+
+- `hd/maps/NNN.jpg` e `.png` guardam a pintura do layout NNN (64 px por bloco) e a máscara de água. Hoje existem 078 (Pallet) e 080 (Pewter, original em `docs/maps/080.jpg`).
+- `tools/painting.py` encaixa uma pintura nova. Mede a deriva contra o cenário de `MapExport`, corrige com um polinômio suave e amplia com Real-ESRGAN. Em Pewter o resíduo mediano foi de 0,74 px a 28 px por bloco. Se o resíduo passar de 2 px ou muitos recortes forem rejeitados, a pintura mudou o traçado e precisa ser refeita.
+- `tools/paintings.py` regrava `native/paintings.h`, que diz de quais mapas vizinhos cada pintura aparece.
+- `tools/Paintings.java` corta as pinturas em quadrados de 16x16 blocos no build. `fieldWants` pede os que cercam a câmera, sem segurar o quadro. Até chegarem, vale o atlas. São no máximo 12 quadrados de 4 MiB na memória.
+- A câmera é localizada pelos blocos do mapa e depois acompanhada pela rolagem. Um bloco que o jogo altera (porta, árvore cortada) volta ao atlas.
+- `tools/harvest.py` recorta das pinturas os desenhos repetidos e grava `hd/blocks.*` e `hd/ground.png`. A identificação é pelos pixels do desenho original, sem o chão. `Materials.java` cola esses blocos nos atlas. Pallet fica fora porque a pintura não segue a grade com precisão.
+- Na máscara dos atlas, o bit 16 marca desenho com sombra própria e os 4 bits baixos guardam a sombra pintada sobre o chão. O compositor esmaece essa sombra até o bloco vizinho.
+
+Cada cidade pintada melhora as demais: depois de acrescentar uma, rode `paintings.py` e `harvest.py`. Ainda vêm do atlas antigo montanhas, cercas brancas, água, casas próprias de cada cidade, cavernas e interiores.
+
+
 ## Pinturas por mapa após a 0.18
 
 O exportador de cenários gera 357 referências completas. Dos 364 layouts testados, seis são sobras sem uso (4, 14, 46, 52, 53 e 54) e o 78 já possui a pintura de Pallet. O pacote inicial repete quatro exemplos dos pacotes 01 e 02. Os arquivos de referência não incluem sprites dinâmicos, controles ou HUD. O material de entrada e o prompt estão descritos em BUILD.md e tools/map-prompt.txt.
 
-Começar por Cerulean (081, 48 × 40 blocos). Verificar no retorno do artista se o quadro está completo, alinhar o resultado por soleiras, pontes, margens e saídas, comparar as áreas transitáveis e corrigir desvios locais. A pintura deve ser usada somente como fundo. Manter a lógica da ROM, as máscaras de água e grama alta, as portas em movimento, os objetos e as mudanças de estado. O núcleo ainda usa a pintura exclusiva apenas no layout 78. Para integrar as novas pinturas será preciso generalizar a localização da câmera, carregar trechos visíveis por layout, preservar o atlas de reserva e testar rolagem, conexões e transições no aparelho. O exportador não altera o APK.
+Começar por Cerulean (081, 48 × 40 blocos). Verificar no retorno do artista se o quadro está completo, alinhar o resultado por soleiras, pontes, margens e saídas, comparar as áreas transitáveis e corrigir desvios locais. A pintura deve ser usada somente como fundo. Manter a lógica da ROM, as máscaras de água e grama alta, as portas em movimento, os objetos e as mudanças de estado. Desde a 0.19 o núcleo aceita pinturas em qualquer layout. Veja a seção seguinte. O exportador não altera o APK.
 
 ## Versão 0.18 — materiais de Pallet no mapa
 
-O empacotador aplica `tools/Materials.java` aos 62 atlas durante o build. As amostras vêm da pintura `hd/pallet.jpg`. Os arquivos em `build/hd` continuam sendo a base limpa. Evite usar atlas extraídos do APK como entrada de outro build porque os efeitos seriam aplicados novamente.
+O empacotador aplica `tools/Materials.java` aos 62 atlas durante o build. As amostras vêm da pintura `hd/maps/078.jpg`. Os arquivos em `build/hd` continuam sendo a base limpa. Evite usar atlas extraídos do APK como entrada de outro build porque os efeitos seriam aplicados novamente.
 
 - O terreno recebe tufos e pedras no material compartilhado e relevo nas transições de terra e grama. O motor já posiciona esse material em coordenadas do mundo.
 - Placas, cercas e arbustos usam recortes da pintura. A máscara identifica os pixels que recebem a sombra e a textura do chão. As colisões continuam sob controle da ROM.

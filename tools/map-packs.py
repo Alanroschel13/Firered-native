@@ -46,7 +46,7 @@ for group, title in packs.items():
     iw.writerow(['arquivo','largura_px','altura_px','px_por_bloco'])
     dw.writerow(['arquivo','mapa','x_bloco','y_bloco','centro_x_px','centro_y_px','destino'])
     with ZipFile(out/(title+'.zip'),'w') as bundle:
-        bundle.write('hd/pallet.jpg','078_Pallet_REFERENCIA.jpg')
+        bundle.write('hd/maps/078.jpg','078_Pallet_REFERENCIA.jpg')
         bundle.write('tools/map-prompt.txt','LEIA-ME.txt')
         for i,(g,name,w,h,s) in jobs.items():
             if not (i in pilot if group==0 else group==g):

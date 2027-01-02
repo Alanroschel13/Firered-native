@@ -4,13 +4,10 @@
 // its tileset (64x64 per block). The top byte of an atlas pixel is a material.
 #define FIELD_W 960
 #define FIELD_H 640
-#define TOWN_W 1536
-#define TOWN_H 1280
 enum { MAT_OBJECT, MAT_GRASS, MAT_DIRT, MAT_WATER, MAT_TALL, MAT_PAVE, MAT_ROCK, MAT_FLOOR };
 
-static uint32_t fieldTown[TOWN_H][TOWN_W];
 static int8_t fieldDetail[8][256][256][3];
-static int fieldMean[4][3];
+static int fieldMean[5][3];
 static bool fieldLoaded;
 static int fieldMatches,fieldUnknown;   // pixels taken from the atlas, blocks not found
 
@@ -18,6 +15,16 @@ static int fieldMatches,fieldUnknown;   // pixels taken from the atlas, blocks n
 #define FIELD_SETS 7
 static struct { unsigned address; int count, stamp; uint32_t *pixels; jobject ref; } fieldSets[FIELD_SETS];
 static int fieldClock;
+// Whole-map paintings, cut in squares of 16x16 blocks. Only the squares around
+// the camera stay in memory. Until one arrives the tileset atlas shows instead.
+// Key: map number << 16 | square row << 8 | square column.
+#define PAINT_CHUNKS 12
+static struct { int key, stamp; uint32_t *pixels; jobject ref; } chunks[PAINT_CHUNKS];
+static int fieldWant;
+// Where each painting lies, in blocks, seen from a map that shows part of it.
+static const struct { unsigned layout, paint; short id, dx, dy; } paintings[]={
+#include "paintings.h"
+};
 // World coordinates wrap at 1024 HD pixels. Transparent zero means that a
 // pixel has not been shaded yet. Never store actors, UI, weather or water.
 static uint32_t terrain[1024][1024];
@@ -27,15 +34,15 @@ static int grassSamples;
 #endif
 static bool invalidateTerrain(unsigned layout,const short ids[256],const uint32_t* paint[256]){
  static short old[256];
- static const uint32_t* paintings[256];
+ static const uint32_t* shown[256];
  static unsigned lastLayout,lastArt;
  bool reset=layout!=lastLayout||lastArt!=artRevision;
  uint8_t dirty[256]={0};
  bool changed=false;
  for(int i=0;i<256;i++){
-  if(!reset&&old[i]==ids[i]&&paintings[i]==paint[i])continue;
+  if(!reset&&old[i]==ids[i]&&shown[i]==paint[i])continue;
   changed=true;
-  old[i]=ids[i];paintings[i]=paint[i];
+  old[i]=ids[i];shown[i]=paint[i];
   // The shadow reaches down/right, and grass checks all four neighbours.
   for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
    dirty[((i+dy*16)&240)|((i+dx)&15)]=1;
@@ -90,8 +97,30 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldPrepare(JNIEnv* e,jclas
  free(row);
  return 1;
 }
+// Next square of a painting to load, or 0. The frame does not wait for it.
+JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldWants(JNIEnv* e,jclass c){return fieldWant;}
+// Without a buffer the square counts as unavailable and is not asked for again.
+static bool installChunk(JNIEnv* e,int key,jobject buffer){
+ jlong size=buffer?(*e)->GetDirectBufferCapacity(e,buffer):0;
+ if(buffer&&(size<=0||size>256*16384||size%262144))return 0;
+ int k=0;
+ for(int i=0;i<PAINT_CHUNKS;i++){
+  if(!chunks[i].key||chunks[i].key==key){k=i;break;}
+  if(chunks[i].stamp<chunks[k].stamp)k=i;
+ }
+ jobject ref=buffer?(*e)->NewGlobalRef(e,buffer):NULL;
+ if(buffer&&!ref)return 0;
+ if(chunks[k].ref)(*e)->DeleteGlobalRef(e,chunks[k].ref);
+ chunks[k].ref=ref;
+ chunks[k].pixels=buffer?(*e)->GetDirectBufferAddress(e,buffer):NULL;
+ chunks[k].key=key;chunks[k].stamp=fieldClock;
+ fieldWant=0;
+ return 1;
+}
 // UI thread. Keep the direct buffer alive exactly as long as its cache entry.
 JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldInstall(JNIEnv* e,jclass c,jint address,jobject buffer){
+ if(!(address>>24))return installChunk(e,address,buffer);
+ if(!buffer)return 0;
  jlong size=(*e)->GetDirectBufferCapacity(e,buffer);
  if(size<=0||size>640*16384||size%262144)return 0;
  uint32_t *pixels=(*e)->GetDirectBufferAddress(e,buffer);
@@ -112,20 +141,16 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldInstall(JNIEnv* e,jclas
  artRevision++;
  return 1;
 }
-// Art 0: four 256x256 materials in a 512x512 sheet. Art 1: the town painting.
-JNIEXPORT void JNICALL Java_br_firered_Campaign_fieldArt(JNIEnv* e,jclass c,jintArray data,jboolean town){
+// Materials of 256x256: grass, dirt, water, tall grass, paving. Two per row.
+JNIEXPORT void JNICALL Java_br_firered_Campaign_fieldArt(JNIEnv* e,jclass c,jintArray data){
  int n=(*e)->GetArrayLength(e,data);
  artRevision++;
- if(town){
-  if(n==TOWN_W*TOWN_H)(*e)->GetIntArrayRegion(e,data,0,n,(jint*)fieldTown);
-  return;
- }
- if(n!=512*512)return;
+ if(n!=512*768)return;
  uint32_t *in=malloc(n*4);
  if(!in)return;
  (*e)->GetIntArrayRegion(e,data,0,n,(jint*)in);
- static const int source[]={1,0,1,2,3,1,1,1},strength[]={77,256,256,256,256,140,190,40};
- for(int m=0;m<4;m++)for(int k=0;k<3;k++){
+ static const int source[]={1,0,1,2,3,4,1,1},strength[]={77,256,256,256,256,256,190,40};
+ for(int m=0;m<5;m++)for(int k=0;k<3;k++){
   int sum=0;
   for(int i=0;i<65536;i++)sum+=in[((m>>1)*256+(i>>8))*512+(m&1)*256+(i&255)]>>(16-8*k)&255;
   fieldMean[m][k]=sum>>16;
@@ -138,6 +163,23 @@ JNIEXPORT void JNICALL Java_br_firered_Campaign_fieldArt(JNIEnv* e,jclass c,jint
  }
  free(in);
  fieldLoaded=true;
+}
+// Shadow that a block cut from a painting leaves on its own ground, 0..15.
+// Next to a block without it, the shadow fades instead of ending at the edge.
+static int groundShadow(const uint32_t* const art[256],const uint32_t* const paint[256],int i,int a,int b){
+ int s=art[i][b*64+a]>>28;
+ const int reach=20;
+ for(int side=0;side<4&&s;side++){
+  int d=side==0?a:side==1?63-a:side==2?b:63-b;
+  if(d>=reach)continue;
+  int n=side==0?(i&240)|((i+15)&15):side==1?(i&240)|((i+1)&15):side==2?(i+240)&255:(i+16)&255;
+  if(paint[n]||!art[n])continue;
+  uint32_t q=art[n][(side==2?63:side==3?0:b)*64+(side==0?63:side==1?0:a)];
+  int t=q>>28;
+  if((q>>24&7)==MAT_OBJECT||t>=s)continue;
+  s=t+(s-t)*d/reach;
+ }
+ return s;
 }
 static int fieldIndex(const uint8_t* v,int t,int x,int y){
  if(t&1024)x^=7;
@@ -197,25 +239,101 @@ static int fieldBlock(const uint16_t* v,int slot){
   if(!memcmp(fieldBook.maps[fieldBook.table[h]],m,24))return fieldBook.table[h];
  return -1;
 }
-// Locate Pallet's scrolling 16x16 ring buffer by voting on its blocks.
-static int fieldOrigin(const uint8_t* rom,unsigned layout,const short* ids,int sx,int sy){
- int score[24*20]={0},best=0,origin=-1;
- const uint8_t* cells=rom+(rom32(rom,layout+12)&0xffffff);
- int count[1024]={0};
- for(int i=0;i<480;i++)count[(cells[2*i]|cells[2*i+1]<<8)&1023]++;
- for(int i=0;i<480;i++){
-  int id=(cells[2*i]|cells[2*i+1]<<8)&1023;
-  if(count[id]>24)continue;
-  for(int j=0;j<256;j++){
-   if(ids[j]!=id)continue;
-   int x=(i%24)-(((j&15)-(sx>>4))&15);
-   int y=(i/24)-(((j>>4)-(sy>>4))&15);
-   if(x< -7||x>16||y< -5||y>14)continue;
-   int k=(y+5)*24+x+7;
-   if(++score[k]>best){best=score[k];origin=k;}
+static int cellBlock(const uint8_t* rom,unsigned layout,int x,int y){
+ const uint8_t* p=rom+(rom32(rom,layout+12)&0xffffff)+2*(y*(int)rom32(rom,layout)+x);
+ return (p[0]|p[1]<<8)&1023;
+}
+static bool sameBlock(int a,int b){
+ // Some blocks exist twice with the same drawing, so compare contents.
+ return a>=0&&b>=0&&(a==b||!memcmp(fieldBook.maps[a],fieldBook.maps[b],24));
+}
+static bool fieldAgrees(const uint8_t* rom,unsigned layout,const short* ids,int sx,int sy,int left,int top){
+ int w=rom32(rom,layout),h=rom32(rom,layout+4),seen=0,same=0;
+ for(int y=0;y<11;y++)for(int x=0;x<16;x++){
+  if((unsigned)(left+x)>=(unsigned)w||(unsigned)(top+y)>=(unsigned)h)continue;
+  seen++;same+=sameBlock(cellBlock(rom,layout,left+x,top+y),ids[((y+(sy>>4))&15)*16+((x+(sx>>4))&15)]);
+ }
+ return seen>=8&&same*4>=seen*3;
+}
+// Map block at the top left of the screen. The game keeps the map in a 16x16
+// ring, so follow the camera from the last frame and otherwise vote on blocks.
+static bool fieldOrigin(const uint8_t* rom,unsigned layout,const short* ids,int sx,int sy,int* left,int* top){
+ static unsigned known;
+ static int X,Y,lastX,lastY;
+ static bool valid;
+ int w=rom32(rom,layout),h=rom32(rom,layout+4),cx=sx>>4,cy=sy>>4;
+ if(w<1||h<1||w*h>10240||(w+24)*(h+20)>32768)return valid=false;
+ if(valid&&known==layout){
+  X+=((cx-lastX+8)&15)-8;Y+=((cy-lastY+8)&15)-8;
+  lastX=cx;lastY=cy;
+  if(fieldAgrees(rom,layout,ids,sx,sy,X,Y)){*left=X;*top=Y;return true;}
+ }
+ static short first[1024],next[10240],count[1024];
+ static uint16_t score[32768];
+ if(known!=layout||!valid){
+  memset(first,255,sizeof first);memset(count,0,sizeof count);
+  for(int i=w*h-1;i>=0;i--){
+   int id=cellBlock(rom,layout,i%w,i/w);
+   next[i]=first[id];first[id]=i;count[id]++;
   }
  }
- return best>=6?origin:-1;
+ known=layout;valid=false;lastX=cx;lastY=cy;
+ for(int limit=24;limit<400&&!valid;limit*=4){
+  memset(score,0,(w+24)*(h+20)*sizeof *score);
+  int best=0,at=0;
+  for(int j=0;j<256;j++){
+   int id=ids[j];
+   if(id<0||count[id]>limit)continue;
+   int x=((j&15)-cx)&15,y=((j>>4)-cy)&15;
+   for(int i=first[id];i>=0;i=next[i]){
+    int a=i%w-x+8,b=i/w-y+6;
+    if(a<0||b<0||a>=w+8||b>=h+8)continue;
+    int k=b*(w+24)+a;
+    if(++score[k]>best){best=score[k];at=k;}
+   }
+  }
+  X=at%(w+24)-8;Y=at/(w+24)-6;
+  valid=best>=6&&fieldAgrees(rom,layout,ids,sx,sy,X,Y);
+ }
+ *left=X;*top=Y;
+ return valid;
+}
+// Points every ring slot at its square of a painting, or NULL, and picks the
+// next square to load: first what is on screen, then a margin of six blocks.
+static bool fieldPaint(const uint8_t* rom,unsigned layout,const short* ids,int sx,int sy,const uint32_t* paint[256]){
+ unsigned plain=layout-tableShift;
+ bool any=false,here=false;
+ int left,top,room=0,near=0,far=0;
+ fieldWant=0;
+ for(unsigned n=0;n<sizeof paintings/sizeof *paintings;n++)any|=paintings[n].layout==plain;
+ if(!any||!fieldOrigin(rom,layout,ids,sx,sy,&left,&top))return false;
+ for(unsigned n=0;n<sizeof paintings/sizeof *paintings;n++){
+  if(paintings[n].layout!=plain)continue;
+  unsigned from=paintings[n].paint+tableShift;
+  int w=rom32(rom,from),h=rom32(rom,from+4),l=left-paintings[n].dx,t=top-paintings[n].dy;
+  for(int cy=0;cy*16<h;cy++)for(int cx=0;cx*16<w;cx++){
+   if(cx*16>=l+22||cx*16+16<=l-6||cy*16>=t+17||cy*16+16<=t-6)continue;
+   int key=paintings[n].id<<16|cy<<8|cx,k=0;
+   bool shown=cx*16<l+16&&cx*16+16>l&&cy*16<t+11&&cy*16+16>t;
+   while(k<PAINT_CHUNKS&&chunks[k].key!=key)k++;
+   if(k==PAINT_CHUNKS){
+    if(shown){if(!near)near=key;}else if(!far)far=key;
+    continue;
+   }
+   chunks[k].stamp=fieldClock;
+   if(!shown||!chunks[k].pixels)continue;
+   for(int i=0;i<256;i++){
+    int x=l+(((i&15)-(sx>>4))&15),y=t+(((i>>4)-(sy>>4))&15);
+    if(x>>4!=cx||y>>4!=cy||x<0||y<0||x>=w||y>=h)continue;
+    if(!sameBlock(cellBlock(rom,from,x,y),ids[i]))continue;
+    paint[i]=chunks[k].pixels+((y&15)*16+(x&15))*4096;here=true;
+   }
+  }
+ }
+ // Never evict a square that this very frame uses.
+ for(int i=0;i<PAINT_CHUNKS;i++)room|=!chunks[i].key||chunks[i].stamp<fieldClock;
+ if(room)fieldWant=near?near:far;
+ return here;
 }
 // Fades and weather change the palettes linearly. Recover gain and offset.
 static bool fieldTone(const struct GBA* g,const uint8_t* rom,unsigned primary,unsigned secondary,int* gain,int* offset){
@@ -278,19 +396,9 @@ static int composeField(uint32_t* dst){
   if(id<0)fieldUnknown++;
   art[i]=id<0?NULL:id<640?fieldSets[first].pixels+id*4096:fieldSets[second].pixels+(id-640)*4096;
  }
- int origin=layout==palletLayout?fieldOrigin(rom,layout,ids,sx,sy):-1;
- int left=origin%24-7,top=origin/24-5;
- const uint8_t* cells=rom+(rom32(rom,layout+12)&0xffffff);
- // Position of a ring slot in the painting, or NULL.
+ // Position of a ring slot in a painting, or NULL.
  const uint32_t* paint[256]={0};
- if(origin>=0)for(int i=0;i<256;i++){
-  int x=left+(((i&15)-(sx>>4))&15),y=top+(((i>>4)-(sy>>4))&15);
-  if((unsigned)x>=24||(unsigned)y>=20)continue;
-  const uint8_t* p=cells+2*(y*24+x);
-  // Some blocks exist twice with the same drawing, so compare contents.
-  int id=(p[0]|p[1]<<8)&1023;
-  if(ids[i]>=0&&!memcmp(fieldBook.maps[id],fieldBook.maps[ids[i]],24))paint[i]=&fieldTown[y*64][x*64];
- }
+ bool painted=fieldPaint(rom,layout,ids,sx,sy,paint);
  static uint8_t erase[38400];
  memset(erase,0,sizeof erase);
  findCast(g,rom);
@@ -333,6 +441,7 @@ static int composeField(uint32_t* dst){
  if(changed){
   for(int y=0;y<512;y++)for(int x=0;x<512;x++){
    int i=(y>>5)*16+(x>>5);
+   // Bit 3 marks drawings cut from a painting. They bring their own shadow.
    solid[y][x]=art[i]&&!paint[i]&&!(art[i][(y&31)*128+(x&31)*2]>>24);
   }
   for(int y=0;y<512;y++)for(int x=0;x<512;x++)
@@ -357,7 +466,7 @@ static int composeField(uint32_t* dst){
    int a=u&63,b=w&63;
    int R,G,B;
    if(paint[i]){
-    uint32_t p=paint[i][b*TOWN_W+a];
+    uint32_t p=paint[i][b*64+a];
     R=p>>16&255;G=p>>8&255;B=p&255;
     if(p>>24==MAT_WATER){
      reuse=false;
@@ -384,6 +493,8 @@ static int composeField(uint32_t* dst){
     if(mat!=MAT_OBJECT&&mat!=MAT_WATER){
      int h=u>>1;
      int q=2*s0[h]+s0[(h+(x<958))&511]+s0[(h+511)&511]+s1[h]+s2[h];   // 0..24
+     int s=p>>28?groundShadow(art,paint,i,a,b):0;
+     if(s){int f=256-s*13;R=R*f>>8;G=G*f>>8;B=B*f>>8;}
      if(q){int f=256-q*4;R=R*f>>8;G=G*f>>8;B=B*f>>8;}
     }
    }else R=G=B=0;
@@ -397,7 +508,7 @@ static int composeField(uint32_t* dst){
  drawCast(dst,tone,gain,offset);
  int people=0;
  for(int i=0;i<actorCount;i++)people+=actors[i].person;
- return people|(origin>=0?256:0);
+ return people|(painted?256:0);
 }
 #if defined(__ANDROID__) && !defined(TEST_JNI)
 #include <android/bitmap.h>
