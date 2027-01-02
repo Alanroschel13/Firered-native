@@ -326,7 +326,10 @@ static bool fieldPaint(const uint8_t* rom,unsigned layout,const short* ids,int s
     int x=l+(((i&15)-(sx>>4))&15),y=t+(((i>>4)-(sy>>4))&15);
     if(x>>4!=cx||y>>4!=cy||x<0||y<0||x>=w||y>=h)continue;
     if(!sameBlock(cellBlock(rom,from,x,y),ids[i]))continue;
-    paint[i]=chunks[k].pixels+((y&15)*16+(x&15))*4096;here=true;
+    const uint32_t* block=chunks[k].pixels+((y&15)*16+(x&15))*4096;
+    here=true;
+    // 255 in the mask: the painting does not cover this block. Keep the atlas.
+    if(*block>>24!=255)paint[i]=block;
    }
   }
  }

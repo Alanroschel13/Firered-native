@@ -2,6 +2,11 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.21
+
+- **Todas as cidades de Kanto pintadas**: Viridian, Vermilion, Lavender, Celadon, Fuchsia, Cinnabar e Saffron se juntam a Pallet, Pewter e Cerulean.
+- As rotas reaproveitam 1.595 blocos dessas pinturas.
+
 ## Versão 0.20
 
 - **Cerulean pintada no Nano Banana** a partir do mapa exportado do jogo, com Pewter como referência de estilo.

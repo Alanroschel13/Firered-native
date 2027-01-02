@@ -17,6 +17,7 @@ from gba import Pair, Rom
 
 # Pinturas em ordem de preferência. A primeira define o chão.
 STYLE = 80
+ORDER = [80, 81, 82, 83, 85, 86, 84, 207, 79]
 KEEP, DRAWN = 255, 16
 GRASS, DIRT, PAVE = 1, 2, 5
 
@@ -68,7 +69,7 @@ def main():
     shift = 0x120B8 if rom.kind == 'ptbr' else 0
     # Pallet (78) não segue a grade bloco a bloco e fica só na própria pintura.
     numbers = sorted((int(p.stem) for p in Path('hd/maps').glob('*.jpg') if p.stem != '078'),
-                     key=lambda i: (i != STYLE, i))
+                     key=lambda i: (ORDER.index(i) if i in ORDER else len(ORDER), i))
     primary = rom.layouts[STYLE]['primary']
     town = [l for l in rom.layouts.values() if l['primary'] == primary]
     pairs = {l['secondary']: Pair(rom, primary, l['secondary']) for l in town}
@@ -96,6 +97,8 @@ def main():
         return np.where(kinds(second, m)[2::4, 2::4, None] == 0, pairs[second].image(m), 0).tobytes()
     paint = {i: load('hd/maps/%03d.jpg' % i).astype(np.float32) for i in numbers}
 
+    covered = {i: np.asarray(Image.open('hd/maps/%03d.png' % i)) for i in numbers}
+
     # Chão: só a pintura de estilo, longe de qualquer desenho.
     art, l = paint[STYLE], rom.layouts[STYLE]
     h, w = l['cells'].shape
@@ -120,6 +123,8 @@ def main():
         if l['primary'] != primary:
             continue
         for y, x in np.ndindex(l['cells'].shape):
+            if covered[i][y*64, x*64] == 255:
+                continue
             full = same(l['secondary'], int(l['cells'][y, x]))
             if full:
                 whole[full].append((i, y, x))

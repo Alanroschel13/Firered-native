@@ -10,7 +10,7 @@ python3 tools/paintings.py ROM_ORIGINAL_REV1 POKEFIRERED
 python3 tools/harvest.py ROM
 ```
 
-O cenário exportado vem de `tools/MapExport.java`. Nos testes de mapas use uma pasta preparada com Materials e também com `br.firered.Paintings hd/maps "$dest"`.
+O cenário exportado vem de `tools/MapExport.java`. Para pinturas feitas num quadro com margem ou recorte, acrescente `build/hd X,Y,LADO`, como mostra a tabela de `CONTINUIDADE.md`. Nos testes de mapas use uma pasta preparada com Materials e também com `br.firered.Paintings hd/maps "$dest"`.
 
 ## Materiais da versão 0.18
 

@@ -1,9 +1,11 @@
 """Encaixa um cenário pintado na grade do jogo e grava hd/maps/NNN.jpg e NNN.png.
 
-python3 tools/painting.py NUMERO PINTURA CENARIO.jpg ROM PESOS.pth [ATLAS] [TOPO,ESQ,BASE,DIR]
+python3 tools/painting.py NUMERO PINTURA CENARIO.jpg ROM PESOS.pth [ATLAS] [X,Y,LADO] [RECUSAS]
 
-CENARIO é o quadro exportado por tools/MapExport.java. Os quatro últimos valores
-são as margens, em blocos, que a pintura traz além do mapa.
+CENARIO é o quadro exportado por tools/MapExport.java. X,Y,LADO é o quadro que a
+pintura cobre, em blocos do mapa, como em tools/frame.py. Sem ele, cobre o mapa todo.
+RECUSAS são retângulos x,y,largura,altura separados por ponto e vírgula. Neles e fora
+do quadro a máscara vale 255 e o aplicativo usa o atlas.
 """
 from multiprocessing import get_context
 from pathlib import Path
@@ -71,7 +73,7 @@ def sharpen(image, weights, tile=160, pad=8):
     return out[:h*4, :w*4]
 
 
-def tone(image, rom, number, style=80):
+def tone(image, rom, number, cells, style=80):
     """Ajuste linear de cor que aproxima os blocos em comum da pintura de estilo."""
     mine, other = rom.layouts[number], rom.layouts[style]
     model = cv2.imread('hd/maps/%03d.jpg' % style)
@@ -82,7 +84,7 @@ def tone(image, rom, number, style=80):
         small = cv2.resize(art, (cells.shape[1]*4, cells.shape[0]*4), interpolation=cv2.INTER_AREA)
         return {m: np.median([small[y*4:y*4+4, x*4:x*4+4].reshape(-1, 3) for y, x in np.argwhere(cells == m)], 0)
                 for m in np.unique(cells[cells < 640])}
-    a, b = means(image, mine['cells']), means(model, other['cells'])
+    a, b = means(image, cells), means(model, other['cells'])
     both = sorted(set(a) & set(b))
     x = np.concatenate([a[m] for m in both])/255
     y = np.concatenate([b[m] for m in both])/255
@@ -117,14 +119,23 @@ def water(rom, layout, atlas):
 if __name__ == '__main__':
     number, source, game, rom, weights = sys.argv[1:6]
     atlas = sys.argv[6] if len(sys.argv) > 6 else 'build/hd'
-    top, left, bottom, right = map(int, sys.argv[7].split(',')) if len(sys.argv) > 7 else (0, 0, 0, 0)
     rom = Rom(rom)
     layout = rom.layouts[int(number)]
-    h, w = layout['cells'].shape
+    H, W = layout['cells'].shape
     paint, game = cv2.imread(source), cv2.imread(game)
-    # A pintura inteira cobre o mapa e as margens. Corta o mapa com folga para o encaixe.
-    sy, sx = paint.shape[0]/(h+top+bottom), paint.shape[1]/(w+left+right)
-    paint = paint[round(top*sy):round((top+h)*sy), round(left*sx):round((left+w)*sx)]
+    if len(sys.argv) > 7:
+        x0, y0, n = map(int, sys.argv[7].split(','))
+        nx = ny = n
+    else:
+        x0, y0, nx, ny = 0, 0, W, H
+    refused = [tuple(map(int, r.split(','))) for r in sys.argv[8].split(';')] if len(sys.argv) > 8 else []
+    # Parte do mapa que a pintura cobre: blocos l..l+w e t..t+h.
+    l, t = max(x0, 0), max(y0, 0)
+    w, h = min(x0+nx, W)-l, min(y0+ny, H)-t
+    sy, sx = paint.shape[0]/ny, paint.shape[1]/nx
+    paint = paint[round((t-y0)*sy):round((t-y0+h)*sy), round((l-x0)*sx):round((l-x0+w)*sx)]
+    g = game.shape[0]//H
+    game = game[t*g:(t+h)*g, l*g:(l+w)*g]
     size = 28
     move = drift(cv2.resize(paint, (w*size, h*size), interpolation=cv2.INTER_AREA),
                  cv2.resize(game, (w*size, h*size), interpolation=cv2.INTER_AREA), size)
@@ -135,11 +146,16 @@ if __name__ == '__main__':
     big = cv2.resize(big, (w*96, h*96), interpolation=cv2.INTER_AREA)
     xx, yy = ((xx+.5)/64+move[..., 0]/size)*96-.5, ((yy+.5)/64+move[..., 1]/size)*96-.5
     final = cv2.remap(cv2.GaussianBlur(big, (0, 0), .6), xx, yy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
-    final = tone(final, rom, int(number))
+    final = tone(final, rom, int(number), layout['cells'][t:t+h, l:l+w])
     # Só ondula o que a pintura também mostra como água.
     soft = cv2.GaussianBlur(final, (0, 0), 3).astype(int)
-    wet = water(rom, layout, atlas)
+    wet = water(rom, layout, atlas)[t*64:(t+h)*64, l*64:(l+w)*64]
     wet[soft[..., 0] < soft[..., 2]+25] = 0
+    edge = ((t*64, (H-t-h)*64), (l*64, (W-l-w)*64))
+    final = np.pad(final, (*edge, (0, 0)), 'edge')
+    wet = np.pad(wet, edge, constant_values=255)
+    for x, y, a, b in refused:
+        wet[y*64:(y+b)*64, x*64:(x+a)*64] = 255
     out = Path('hd/maps')
     out.mkdir(exist_ok=True)
     cv2.imwrite(str(out/('%03d.jpg' % int(number))), final,
