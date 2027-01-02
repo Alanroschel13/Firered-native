@@ -17,6 +17,7 @@ public class Campaign extends Activity {
   static native void fieldArt(int[] data);
   static native int fieldNeeds();
   static native int fieldWants();
+  static native void fieldDrop();
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
@@ -592,6 +593,13 @@ public class Campaign extends Activity {
     }
     super.onPause();
   }
+  @Override
+  public void onTrimMemory(int level) {
+    super.onTrimMemory(level);
+    if (pad == null || level < TRIM_MEMORY_RUNNING_LOW) return;
+    fieldDrop();
+    if (level < TRIM_MEMORY_UI_HIDDEN) pad.paintAfter = android.os.SystemClock.uptimeMillis() + 30000;
+  }
   class Pad extends ConsoleView implements Choreographer.FrameCallback {
     Bitmap screen = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565);
     short[] video = new short[38400], sound = new short[8192];
@@ -642,7 +650,9 @@ public class Campaign extends Activity {
         mask.recycle();
       }
     }
-    int missing, loading;
+    int missing, loading, starved;
+    // Without memory the paintings wait and the atlases carry on.
+    long paintAfter;
     // Atlases follow the tilesets of the current map. They are decoded in the
     // background and stay in a small native cache. Until one is ready the
     // original picture is shown.
@@ -650,25 +660,37 @@ public class Campaign extends Activity {
       int need = fieldNeeds();
       boolean ready = need == 0;
       // Paintings of whole maps arrive square by square without holding the frame.
-      final int key = ready ? fieldWants() : need;
+      final int key = !ready ? need
+          : android.os.SystemClock.uptimeMillis() < paintAfter ? 0 : fieldWants();
       if (key == 0 || key == missing || loading != 0) return ready;
       loading = key;
       ART_LOADER.execute(() -> {
         java.nio.ByteBuffer tiles = null;
+        boolean full = false;
         try {
           int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", key));
           java.nio.ByteBuffer output = java.nio.ByteBuffer.allocateDirect(source.length * 4);
           if (fieldPrepare(source, output)) tiles = output;
-        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
-          android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(key), ex);
+        } catch (OutOfMemoryError ex) {
+          full = true;
+          android.util.Log.w("FireRed", "Sem memória para " + Integer.toHexString(key));
+        } catch (IOException | RuntimeException ex) {
+          // Squares that a painting does not cover are not in the package.
+          if (key >>> 24 != 0) android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(key), ex);
         }
         final java.nio.ByteBuffer result = tiles;
+        final boolean noMemory = full;
         runOnUiThread(() -> {
           loading = 0;
           if (pad != this || isDestroyed()) return;
-          if (key >>> 24 == 0) {
+          if (noMemory) {
+            fieldDrop();
+            paintAfter = android.os.SystemClock.uptimeMillis() + 30000;
+            if (key >>> 24 != 0 && ++starved >= 3) missing = key;
+          } else if (key >>> 24 == 0) {
             if (result == null || !fieldInstall(key, result)) fieldInstall(key, null);
           } else if (result == null || !fieldInstall(key, result)) missing = key;
+          else starved = 0;
         });
       });
       return ready;
@@ -717,6 +739,7 @@ public class Campaign extends Activity {
     }
     Pad() {
       super(Campaign.this);
+      fieldDrop();
       try {
         loadField();
       } catch (IOException | OutOfMemoryError ex) {

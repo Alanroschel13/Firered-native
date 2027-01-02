@@ -18,7 +18,8 @@ static int fieldClock;
 // Whole-map paintings, cut in squares of 16x16 blocks. Only the squares around
 // the camera stay in memory. Until one arrives the tileset atlas shows instead.
 // Key: map number << 16 | square row << 8 | square column.
-#define PAINT_CHUNKS 12
+// No camera position needs more than 9.
+#define PAINT_CHUNKS 9
 static struct { int key, stamp; uint32_t *pixels; jobject ref; } chunks[PAINT_CHUNKS];
 static int fieldWant;
 // Where each painting lies, in blocks, seen from a map that shows part of it.
@@ -116,6 +117,14 @@ static bool installChunk(JNIEnv* e,int key,jobject buffer){
  chunks[k].key=key;chunks[k].stamp=fieldClock;
  fieldWant=0;
  return 1;
+}
+// UI thread. Frees every painting, also those marked unavailable. The atlases
+// keep the map on screen and the paintings are asked for again.
+JNIEXPORT void JNICALL Java_br_firered_Campaign_fieldDrop(JNIEnv* e,jclass c){
+ for(int i=0;i<PAINT_CHUNKS;i++)if(chunks[i].ref)(*e)->DeleteGlobalRef(e,chunks[i].ref);
+ memset(chunks,0,sizeof chunks);
+ fieldWant=0;
+ artRevision++;
 }
 // UI thread. Keep the direct buffer alive exactly as long as its cache entry.
 JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_fieldInstall(JNIEnv* e,jclass c,jint address,jobject buffer){
