@@ -11,16 +11,18 @@ public class FrameTime {
     byte[] rom = Files.readAllBytes(Paths.get(args[0]));
     Maps.folder = args[1];
     if (!Campaign.boot(rom, new short[63*38400], null)) throw new IOException();
-    Campaign.fieldArt(Maps.art("materials",false),false);
-    Campaign.fieldArt(Maps.art("pallet",true),true);
+    Campaign.fieldArt(Maps.art("materials",false));
     Campaign.step(0,new short[38400],new short[8192],false);
-    for (int layout : new int[]{0x82ef5e8,0x82f2354,0x82e7790,0x82f76f4}) {
+    // Addresses of the translation. The original keeps the same maps 0x120b8 earlier.
+    int shift = 0x82ef5e8 - Maps.layout(rom, 77);
+    for (int base : new int[]{0x82ef5e8,0x82f1430,0x82f2354,0x82e7790,0x82f76f4}) {
+      int layout = base - shift;
       long[] times = new long[192];
       CRC32 hash = new CRC32();
       for (int n=-32;n<times.length;n++) {
         int x=(n+32)%48, y=((n+32)/48)%2;
         if(y==1)x=47-x;
-        int cx=(layout==0x82f2354?15:2)+x/16;
+        int cx=(base==0x82f2354?15:2)+x/16;
         Maps.show(layout,cx,3,x%16,Math.abs(n/4)%16,n>=160 && n<168 ? n-159:0);
         Maps.clock(n+32);
         if(n==-32) Maps.compose();
@@ -35,7 +37,7 @@ public class FrameTime {
         }
       }
       Arrays.sort(times);
-      System.out.printf("%x %08x median %.3f ms p95 %.3f ms%n",layout,hash.getValue(),
+      System.out.printf("%x %08x median %.3f ms p95 %.3f ms%n",base,hash.getValue(),
           times[96]/1e6,times[182]/1e6);
     }
   }

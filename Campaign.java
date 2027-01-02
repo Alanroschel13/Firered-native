@@ -14,10 +14,10 @@ import java.util.Arrays;
 public class Campaign extends Activity {
   static native boolean boot(byte[] rom, short[] art, byte[] save);
   static native int fieldBitmap(Bitmap target);
-  static native void fieldArt(int[] data, boolean town);
+  static native void fieldArt(int[] data);
   static native int fieldNeeds();
-  static native int paintingNeeded();
-  static native boolean installPainting(int id, java.nio.ByteBuffer pixels);
+  static native int fieldWants();
+  static native void fieldDrop();
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
@@ -25,6 +25,7 @@ public class Campaign extends Activity {
   static native int step(int keys, short[] pixels, short[] pcm, boolean fancy);
   static native void backup(byte[] save);
   static native void setCheats(int mask);
+  static native int tradeNotice();
   static native boolean replaceSave(byte[] save);
   static native byte[] capture();
   static native boolean restore(byte[] data);
@@ -405,7 +406,8 @@ public class Campaign extends Activity {
   void cheatsMenu() {
     String[] names = {"Sem encontros aleatórios", "Turbo A", "Ataque máximo", "Defesa máxima",
         "Velocidade máxima", "Precisão elevada", "Evasão elevada", "Dano extremo",
-        "EXP para toda a equipe", "EXP em dobro", "Captura 100%"};
+        "EXP para toda a equipe", "EXP em dobro", "Captura 100%",
+        "Evoluir Pokémon de troca (L+R)"};
     String[] details = {"Evita lutas ao caminhar e surfar. Treinadores continuam ativos.",
         "Segure A para repetir. Também confirma escolhas.",
         "Eleva o ataque físico e especial em batalha.",
@@ -415,7 +417,9 @@ public class Campaign extends Activity {
         "Aumenta muito o dano. Desligue antes de tentar capturar.",
         "Quem ficou no banco também recebe EXP. Exclui ovos, desmaiados e nível 100.",
         "Dobra a EXP recebida. Funciona junto com a EXP para toda a equipe.",
-        "Garante a captura com qualquer bola em encontros que permitem capturar."};
+        "Garante a captura com qualquer bola em encontros que permitem capturar.",
+        "No mapa, aperte L e R juntos. Evolui o primeiro da equipe que evolui por troca, como "
+            + "Kadabra. Alguns precisam segurar o item da troca. B cancela quando não gasta item."};
     android.widget.ScrollView scroll = new android.widget.ScrollView(this);
     android.widget.LinearLayout list = new android.widget.LinearLayout(this);
     list.setOrientation(android.widget.LinearLayout.VERTICAL);
@@ -463,6 +467,15 @@ public class Campaign extends Activity {
     current.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
       for (android.widget.Switch toggle : toggles) toggle.setChecked(false);
     });
+  }
+  /** Results of L+R, in the order of native/trade.h. */
+  void tradeMessage(int notice) {
+    String[] messages = {"", "Ninguém na equipe evolui por troca.",
+        "Falta segurar o item da troca. Onix, por exemplo, usa Revestimento Metálico.",
+        "Essa evolução precisa da Pokédex Nacional.",
+        "Evolução por troca indisponível nesta ROM. Código " + (notice >> 4) + "."};
+    int kind = notice & 15;
+    if (kind > 0 && kind < messages.length) Toast.makeText(this, messages[kind], Toast.LENGTH_LONG).show();
   }
   void controls() {
     boolean[] values = {stick, large, swap, haptics};
@@ -593,6 +606,13 @@ public class Campaign extends Activity {
     }
     super.onPause();
   }
+  @Override
+  public void onTrimMemory(int level) {
+    super.onTrimMemory(level);
+    if (pad == null || level < TRIM_MEMORY_RUNNING_LOW) return;
+    fieldDrop();
+    if (level < TRIM_MEMORY_UI_HIDDEN) pad.paintAfter = android.os.SystemClock.uptimeMillis() + 30000;
+  }
   class Pad extends ConsoleView implements Choreographer.FrameCallback {
     Bitmap screen = Bitmap.createBitmap(240, 160, Bitmap.Config.RGB_565);
     short[] video = new short[38400], sound = new short[8192];
@@ -636,76 +656,57 @@ public class Campaign extends Activity {
           mask.getPixels(kinds, 0, w, 0, y, w, rows);
           int start = y * w;
           for (int i = 0; i < w * rows; i++)
-            colors[start + i] = colors[start + i] & 0xffffff | (kinds[i] >> 5 & 7) << 24;
+            colors[start + i] = colors[start + i] & 0xffffff | (kinds[i] >> 5 & 7 | kinds[i] >> 1 & 8 | (kinds[i] & 15) << 4) << 24;
         }
         return colors;
       } finally {
         mask.recycle();
       }
     }
-    int missing, loading;
+    int missing, loading, starved;
+    // Without memory the paintings wait and the atlases carry on.
+    long paintAfter;
     // Atlases follow the tilesets of the current map. They are decoded in the
     // background and stay in a small native cache. Until one is ready the
     // original picture is shown.
     boolean loadTiles() {
       int need = fieldNeeds();
-      if (need == 0) return true;
-      if (need == missing || loading != 0) return false;
-      loading = need;
+      boolean ready = need == 0;
+      // Paintings of whole maps arrive square by square without holding the frame.
+      final int key = !ready ? need
+          : android.os.SystemClock.uptimeMillis() < paintAfter ? 0 : fieldWants();
+      if (key == 0 || key == missing || loading != 0) return ready;
+      loading = key;
       ART_LOADER.execute(() -> {
         java.nio.ByteBuffer tiles = null;
+        boolean full = false;
         try {
-          int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", need));
+          int[] source = readTiles(String.format(java.util.Locale.ROOT, "%08x", key));
           java.nio.ByteBuffer output = java.nio.ByteBuffer.allocateDirect(source.length * 4);
           if (fieldPrepare(source, output)) tiles = output;
-        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
-          android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(need), ex);
+        } catch (OutOfMemoryError ex) {
+          full = true;
+          android.util.Log.w("FireRed", "Sem memória para " + Integer.toHexString(key));
+        } catch (IOException | RuntimeException ex) {
+          // Squares that a painting does not cover are not in the package.
+          if (key >>> 24 != 0) android.util.Log.e("FireRed", "Atlas " + Integer.toHexString(key), ex);
         }
         final java.nio.ByteBuffer result = tiles;
+        final boolean noMemory = full;
         runOnUiThread(() -> {
           loading = 0;
           if (pad != this || isDestroyed()) return;
-          if (result == null || !fieldInstall(need, result)) missing = need;
+          if (noMemory) {
+            fieldDrop();
+            paintAfter = android.os.SystemClock.uptimeMillis() + 30000;
+            if (key >>> 24 != 0 && ++starved >= 3) missing = key;
+          } else if (key >>> 24 == 0) {
+            if (result == null || !fieldInstall(key, result)) fieldInstall(key, null);
+          } else if (result == null || !fieldInstall(key, result)) missing = key;
+          else starved = 0;
         });
       });
-      return false;
-    }
-    int paintingLoading, paintingMissing;
-    void requestPainting() {
-      if (paintingLoading != 0) return;
-      int id = paintingNeeded();
-      if (id == 0 || paintingMissing == id) return;
-      paintingLoading = id;
-      ART_LOADER.execute(() -> {
-        java.nio.ByteBuffer pixels = null;
-        Bitmap b = null;
-        try {
-          b = readField("paintings/" + id + ".jpg");
-          int w = b.getWidth(), h = b.getHeight();
-          if (w != (id == 117 ? 54 : id == 89 ? 24 : 48) * 32 ||
-              h != (id == 117 ? 69 : 40) * 32) throw new IOException("Map dimensions");
-          java.nio.ByteBuffer data = java.nio.ByteBuffer.allocateDirect(w*h*4)
-              .order(java.nio.ByteOrder.nativeOrder());
-          java.nio.IntBuffer dst = data.asIntBuffer();
-          int[] strip = new int[w*16];
-          for (int y=0; y<h; y+=16) {
-            b.getPixels(strip,0,w,0,y,w,16);
-            dst.put(strip);
-          }
-          pixels = data;
-        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
-          android.util.Log.w("FireRed", "Painting " + id, ex);
-        } finally {
-          if (b != null) b.recycle();
-        }
-        final java.nio.ByteBuffer result = pixels;
-        runOnUiThread(() -> {
-          paintingLoading = 0;
-          if (pad != this || isDestroyed()) return;
-          if (result == null) paintingMissing = id;
-          else if (paintingNeeded() == id) installPainting(id,result);
-        });
-      });
+      return ready;
     }
     boolean casting;
     // Character sheets, read when someone new shows up on the map.
@@ -737,15 +738,13 @@ public class Campaign extends Activity {
       });
     }
     void loadField() throws IOException {
-      fieldArt(readColors("materials.png"), false);
-      fieldArt(readTiles("pallet"), true);
+      fieldArt(readColors("materials.png"));
       hdScreen = Bitmap.createBitmap(960, 640, Bitmap.Config.ARGB_8888);
     }
     void present() {
       fieldCode = fancy && hdScreen != null && loadTiles() ? fieldBitmap(hdScreen) : -1;
       if (fieldCode >= 0) {
         loadCast();
-        requestPainting();
       } else {
         buf.rewind();
         screen.copyPixelsFromBuffer(buf);
@@ -753,6 +752,7 @@ public class Campaign extends Activity {
     }
     Pad() {
       super(Campaign.this);
+      fieldDrop();
       try {
         loadField();
       } catch (IOException | OutOfMemoryError ex) {
@@ -821,6 +821,7 @@ public class Campaign extends Activity {
       if (now >= deadline)
         deadline += ((now - deadline) / 16742706 + 1) * 16742706;
       if (changed) {
+        tradeMessage(tradeNotice());
         present();
         invalidate();
       }

@@ -1,5 +1,9 @@
 # Pinturas de mapa
 
+## Versão 0.26
+
+As cidades agora vêm de hd/maps da 0.25. As instruções abaixo sobre as pinturas de cidade da 0.19 são históricas. Para incluir a Rota 1 e a Floresta de Viridian, extraia apenas 089.jpg e 117.jpg conforme os comandos abaixo. MapTextures gera os fundos de 64 pixels por bloco e Paintings divide cada um em quadrados para o carregador da 0.25. Sem esses dois arquivos, os mapas continuam usando os atlas. O ajuste de estatura fica em tools/Stature.java e native/actors.h.
+
 ## Reproduzir a 0.19
 
 O repositório inclui a arte de Pewter e a configuração de cinco fundos. Para o mesmo conteúdo dos APKs privados, use os JPEGs originais do arquivo Maps 1.zip. Na raiz, com a variável MAPS_ZIP apontando para esse arquivo, execute

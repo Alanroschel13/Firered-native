@@ -6,6 +6,7 @@ export PATH="$D/android-15:$PATH"
 sdk="$D/android-35/android.jar"
 clang="$D/android-ndk-r27c/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++"
 tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp"/{assets,classes,lib/arm64-v8a}
 # Com ROM: pacote br.firered completo. Sem argumento: variante br.firered.hd, que
 # pede a ROM no aparelho e pode ser usada sem incluir a ROM.
@@ -21,12 +22,16 @@ atlas=${HD_TILES:-build/hd}
 [ "$(ls "$atlas"/08*.jpg | wc -l)" -ge 55 ] || { echo "Gere os blocos com tools/tiles.py" >&2; exit 1; }
 mkdir -p "$tmp/assets/hd"
 mkdir -p "$tmp/assets/hd/people"
-cp hd/people/*.png "$atlas"/people/t*.png "$tmp/assets/hd/people/"
-cp hd/materials.png hd/pallet.jpg hd/pallet.png "$atlas"/08*.{jpg,png} "$tmp/assets/hd/"
+cp "$atlas"/people/t*.png "$tmp/assets/hd/people/"
+cp hd/maps/078.jpg "$tmp/assets/hd/pallet.jpg"   # fundo da tela inicial
+cp hd/materials.png "$atlas"/08*.{jpg,png} "$tmp/assets/hd/"
 cp LICENSE-mGBA "$tmp/assets/"
-java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java tools/Materials.java tools/MapTextures.java
-java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.MapTextures "${MAP_ART:-build/paintings-source}" "$tmp/assets/hd/paintings"
+java -jar "$D/ecj.jar" -8 -proc:none -d "$tmp/packer" tools/PackArt.java tools/Materials.java tools/Paintings.java tools/Stature.java tools/MapTextures.java
+java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Stature hd/people "$tmp/assets/hd/people"
 java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Materials "$atlas" "$tmp/assets/hd"
+java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Paintings hd/maps "$tmp/assets/hd"
+java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.MapTextures "${MAP_ART:-build/paintings-source}" "$tmp/routes"
+java -Xmx384m -Djava.awt.headless=true -cp "$tmp/packer" br.firered.Paintings "$tmp/routes" "$tmp/assets/hd"
 java -Djava.awt.headless=true -cp "$tmp/packer" br.firered.PackArt "$tmp/assets/battle.rgb565"
 cp /tmp/arm/libmgba_libretro.so "$tmp/lib/arm64-v8a/"
 cd "$tmp"

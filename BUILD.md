@@ -2,6 +2,31 @@
 
 Requer Bash, GCC, Make, CMake 3.30, JDK 21, zip e Git. Extraia em /tmp/build o Android Build Tools 35 (diretório android-15), SDK Platform 35 (android-35/android.jar), NDK r27c (android-ndk-r27c) e Eclipse ECJ 3.38.0 como ecj.jar. Use ambiente de build isolado com diretórios temporários livres. A ROM local deve ter SHA-1 51ab6d001412cdc3d6da16fb824ab8084123b1dd.
 
+## Integração 0.26
+
+Após compilar os núcleos e preparar a arte local, execute na raiz do projeto. SAVE_TESTE aponta para um save de teste com a equipe no mapa e CAPTURA para um PNG de gameplay. O endereço da equipe abaixo é da tradução PT-BR.
+
+```bash
+dest=$(mktemp -d)
+bash hd-test.sh "$dest"
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest/classes" Deck.java tests/{Campaign,Maps,Preview,Paintings,Flash}.java
+java -ea -cp "$dest/classes" br.firered.Preview "$CAPTURA" "$dest/controle-"
+java -Djava.library.path=/tmp/jnicheck -cp "$dest/classes" br.firered.Flash /tmp/game.gba
+java -Djava.library.path=/tmp/jnicheck -cp "$dest/classes" br.firered.Paintings /tmp/game.gba "$dest"
+java -Djava.library.path=/tmp/jnicheck -cp "$dest/classes" br.firered.Maps /tmp/game.gba "$dest"
+bash trade-test.sh /tmp/game.gba "$SAVE_TESTE" 2429c
+```
+
+## Pinturas da versão 0.19
+
+```bash
+python3 tools/painting.py 80 docs/maps/080.jpg CENARIO_EXPORTADO.jpg ROM PESOS.pth
+python3 tools/paintings.py ROM_ORIGINAL_REV1 POKEFIRERED
+python3 tools/harvest.py ROM
+```
+
+O cenário exportado vem de `tools/MapExport.java`. Para pinturas feitas num quadro com margem ou recorte, acrescente `build/hd X,Y,LADO`, como mostra a tabela de `CONTINUIDADE.md`. Nos testes de mapas use uma pasta preparada com Materials e também com `br.firered.Paintings hd/maps "$dest"`.
+
 ## Materiais da versão 0.18
 
 O `build.sh` prepara as texturas no diretório temporário do APK, sem alterar os originais. Para reproduzir o teste das texturas finais com o núcleo de host compilado por `jni-test.sh`, execute na raiz
@@ -9,24 +34,13 @@ O `build.sh` prepara as texturas no diretório temporário do APK, sem alterar o
 ```bash
 dest=$(mktemp -d)
 cp build/hd/08*.{jpg,png} "$dest/"
-java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/Materials.java tests/{Campaign,Maps}.java
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" tools/Materials.java tools/Paintings.java tests/{Campaign,Maps}.java
 java -Xmx384m -cp "$dest" br.firered.Materials build/hd "$dest"
+java -Xmx384m -cp "$dest" br.firered.Paintings hd/maps "$dest"
 java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Maps /tmp/game.gba "$dest"
 ```
 
 Sem o terceiro argumento, Maps testa os mesmos enquadramentos e dispensa gravar as 364 capturas. Use um diretório vazio como terceiro argumento para inspecioná-las.
-
-## Validação da versão 0.19
-
-Execute após preparar os atlas finais e compilar o núcleo host conforme indicado abaixo. O comando de Preview precisa de uma captura PNG no caminho indicado por CAPTURA. Veja [PINTURAS.md](PINTURAS.md) para os insumos privados opcionais.
-
-```bash
-java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" Deck.java tools/{Materials,MapTextures}.java tests/{Campaign,Maps,Flash,Paintings,Preview}.java
-java -Xmx384m -cp "$dest" br.firered.MapTextures build/paintings-source "$dest/paintings"
-java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Flash /tmp/game.gba
-java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Paintings /tmp/game.gba "$dest"
-java -ea -cp "$dest" br.firered.Preview "$CAPTURA" "$dest/controle-"
-```
 
 ## Exportação para pintura de cenários
 

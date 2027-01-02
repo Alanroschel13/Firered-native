@@ -12,7 +12,8 @@ enum {
   EXTREME_DAMAGE = 128,
   TEAM_EXP = 256,
   DOUBLE_EXP = 512,
-  ALWAYS_CATCH = 1024
+  ALWAYS_CATCH = 1024,
+  TRADE_EVOLUTION = 2048
 };
 static unsigned cheatMask, rapidPhase;
 

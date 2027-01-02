@@ -1,20 +1,51 @@
 # Continuidade do FireRed PT-BR HD
 
-## Versão 0.19 — controles, Flash e fundos pintados
+## Versão 0.26
 
-- SELECT e START acompanham A/B ao inverter o layout. O direcional tem uma área livre embaixo e cada dedo mantém o grupo de botões onde começou. O teste Preview cobre seis larguras, modo grande, analógico e inversão, incluindo deslizar até a margem inferior enquanto outro dedo segura B.
-- No Túnel Rochoso, pressionar L ao caminhar expõe as camadas fora da janela de luz. O efeito vale nos dois andares. Ele termina quando o jogador sai, reinicia ou carrega um estado. Não ensina o golpe, não dá um HM, não consome PP e não edita o save. O L continua com a função normal fora desse contexto. O teste Flash simula a janela de escuridão no renderizador do núcleo com os mapas da ROM.
-- As pinturas 079, 080, 081, 089 e 117 são carregadas uma por vez em segundo plano a 32 texels por bloco. O desenho continua em 960 × 640. O motor compara os blocos visíveis com o layout, evita usar a pintura em blocos modificados e recorre ao atlas em caso de posição ambígua. A câmera foi testada em 1.350 posições incluindo a repetição de Cerulean. Das 414 amostras da floresta, seis precisaram do atlas de reserva. A coincidência com o mapa lógico não garante o alinhamento artístico de todas as passagens.
-- As quatro imagens particulares de Maps 1.zip continuam fora do repositório público. A pintura de Pewter foi criada separadamente com a geometria do mapa exportado e as referências de Viridian e Pallet. Os passos para continuar estão em [PINTURAS.md](PINTURAS.md).
+- Integra a 0.25 do Claude com os controles da branch perf-map. SELECT e START ficam abaixo de A/B, inclusive no modo invertido. Arrastar o direcional mantém o mesmo grupo de toque.
+- O protagonista e os NPCs passam de 80% para 90% do desenho original. Os pés permanecem ancorados e a sombra acompanha a mudança.
+- No Túnel Rochoso, toque e solte L sozinho para iluminar os dois andares sem ensinar Flash. A iluminação é temporária e termina ao sair, reiniciar ou carregar um estado. Com a evolução por troca habilitada em Menu → Cheats, L + R continua pedindo a evolução. A combinação não acende o Flash.
+- As pinturas opcionais da Rota 1 e da Floresta de Viridian usam o mesmo carregamento por partes das cidades da 0.25. Veja [PINTURAS.md](PINTURAS.md).
+
+## Versão 0.19 — pinturas em qualquer mapa e blocos reaproveitados
+
+- `hd/maps/NNN.jpg` e `.png` guardam a pintura do layout NNN (64 px por bloco) e a máscara de água. Existem as de todas as cidades: 078 a 086 e 207 (Saffron). Os originais estão em `docs/maps`.
+- `tools/painting.py` encaixa uma pintura nova. Mede a deriva contra o cenário de `MapExport`, corrige com um polinômio suave e amplia com Real-ESRGAN. Em Pewter o resíduo mediano foi de 0,74 px a 28 px por bloco. Se o resíduo passar de 2 px ou muitos recortes forem rejeitados, a pintura mudou o traçado e precisa ser refeita.
+- `tools/paintings.py` regrava `native/paintings.h`, que diz de quais mapas vizinhos cada pintura aparece.
+- `tools/Paintings.java` corta as pinturas em quadrados de 16x16 blocos no build. `fieldWants` pede os que cercam a câmera, sem segurar o quadro. Até chegarem, vale o atlas. São no máximo 9 quadrados de 4 MiB na memória. Com pouca memória `fieldDrop` solta todos, o atlas segue na tela e as pinturas voltam a ser pedidas 30 s depois.
+- A câmera é localizada pelos blocos do mapa e depois acompanhada pela rolagem. Um bloco que o jogo altera (porta, árvore cortada) volta ao atlas.
+- `tools/harvest.py` recorta das pinturas os desenhos repetidos e grava `hd/blocks.*` e `hd/ground.png`. A identificação é pelos pixels do desenho original, sem o chão. `Materials.java` cola esses blocos nos atlas. Pallet fica fora porque a pintura não segue a grade com precisão.
+- Na máscara dos atlas, o bit 16 marca desenho com sombra própria e os 4 bits baixos guardam a sombra pintada sobre o chão. O compositor esmaece essa sombra até o bloco vizinho.
+
+Cada cidade pintada melhora as demais: depois de acrescentar uma, rode `paintings.py` e `harvest.py`. Ainda vêm do atlas antigo água aberta, portões, trapiches das rotas, Indigo, mato alto, floresta de Viridian, Ilhas Sevii, cavernas e interiores.
+
+### Quadros das outras cidades
+
+`tools/frame.py` monta o quadro quadrado com as rotas vizinhas. `painting.py` recebe o mesmo `X,Y,LADO`.
+
+| Mapa | Quadro | Recusas |
+|---|---|---|
+| 079, 081, 083, 085 | `0,-4,48` | |
+| 082, 086 | `0,-2,24` | |
+| 084 Celadon | `3,-6,52` | `8,25,8,6` |
+| 207 Saffron | `11,6,44` | |
+
+Fora do quadro e nas recusas a máscara vale 255 e o aplicativo usa o atlas. Em Celadon a recusa troca o ginásio, que saiu com telhado vermelho de Centro Pokémon, pelo dourado de Pewter.
+
+### Como foi gerada Cerulean
+
+Nano Banana 3, quadro 1:1, duas referências: o cenário exportado e `docs/maps/080.jpg`. O gerador só aceita 16:9, 9:16 e 1:1, então o mapa de 48x40 blocos recebeu 4 linhas em cima e 4 embaixo, tiradas das rotas vizinhas, e `painting.py` recebeu o quadro `0,-4,48`. O resultado saiu com 1024 px e deslocamento de até 0,6 px. Ele acrescentou uma trilha de terra entre a ponte e a rua, onde o jogo tem grama. É só visual.
+
+
 ## Pinturas por mapa após a 0.18
 
 O exportador de cenários gera 357 referências completas. Dos 364 layouts testados, seis são sobras sem uso (4, 14, 46, 52, 53 e 54) e o 78 já possui a pintura de Pallet. O pacote inicial repete quatro exemplos dos pacotes 01 e 02. Os arquivos de referência não incluem sprites dinâmicos, controles ou HUD. O material de entrada e o prompt estão descritos em BUILD.md e tools/map-prompt.txt.
 
-Começar por Cerulean (081, 48 × 40 blocos). Verificar no retorno do artista se o quadro está completo, alinhar o resultado por soleiras, pontes, margens e saídas, comparar as áreas transitáveis e corrigir desvios locais. A pintura deve ser usada somente como fundo. Manter a lógica da ROM, as máscaras de água e grama alta, as portas em movimento, os objetos e as mudanças de estado. O núcleo ainda usa a pintura exclusiva apenas no layout 78. Para integrar as novas pinturas será preciso generalizar a localização da câmera, carregar trechos visíveis por layout, preservar o atlas de reserva e testar rolagem, conexões e transições no aparelho. O exportador não altera o APK.
+Começar por Cerulean (081, 48 × 40 blocos). Verificar no retorno do artista se o quadro está completo, alinhar o resultado por soleiras, pontes, margens e saídas, comparar as áreas transitáveis e corrigir desvios locais. A pintura deve ser usada somente como fundo. Manter a lógica da ROM, as máscaras de água e grama alta, as portas em movimento, os objetos e as mudanças de estado. Desde a 0.19 o núcleo aceita pinturas em qualquer layout. Veja a seção seguinte. O exportador não altera o APK.
 
 ## Versão 0.18 — materiais de Pallet no mapa
 
-O empacotador aplica `tools/Materials.java` aos 62 atlas durante o build. As amostras vêm da pintura `hd/pallet.jpg`. Os arquivos em `build/hd` continuam sendo a base limpa. Evite usar atlas extraídos do APK como entrada de outro build porque os efeitos seriam aplicados novamente.
+O empacotador aplica `tools/Materials.java` aos 62 atlas durante o build. As amostras vêm da pintura `hd/maps/078.jpg`. Os arquivos em `build/hd` continuam sendo a base limpa. Evite usar atlas extraídos do APK como entrada de outro build porque os efeitos seriam aplicados novamente.
 
 - O terreno recebe tufos e pedras no material compartilhado e relevo nas transições de terra e grama. O motor já posiciona esse material em coordenadas do mundo.
 - Placas, cercas e arbustos usam recortes da pintura. A máscara identifica os pixels que recebem a sombra e a textura do chão. As colisões continuam sob controle da ROM.
@@ -80,7 +111,9 @@ O corpo 3D dos NPCs descrito aqui foi substituído na 0.14.
 
 A direção dos personagens é [docs/referencia-personagem.jpg](docs/referencia-personagem.jpg). Ela substitui a cabeça arredondada da 0.12.
 
-- `tools/hero.py` recorta tronco, braços e pernas da folha e gera o andar (16 passos) e o correr (16 passos) em frente, costas e perfil. Também fornece a cabeça para as poses de bicicleta, pesca, surfe e itens.
+- `tools/hero.py` recorta tronco, braços e pernas da folha e gera o andar (16 passos) em frente, costas e perfil. `tools/running.py` gera o correr (24 quadros): `GAIT` traz os ângulos de coxa, joelho e pé, e `swing` os do braço. No aplicativo a corrida tem relógio próprio, com um ciclo a cada 24 quadros (0,4 s), sem depender dos três desenhos do jogo.
+- `tools/Stature.java` reduz as folhas de `hd/people` para 90% ao montar o APK, com os pés fixos. O tamanho é `SCALE`; a sombra em `native/actors.h` acompanha o mesmo valor. As folhas do repositório continuam no tamanho original. Também fornece a cabeça para as poses de bicicleta, pesca, surfe e itens.
+- `native/trade.h` faz a evolução por troca com L+R. A 0.24 exigia oito trechos iguais e falhou na ROM PT-BR. Agora só rotinas pequenas usam assinatura (`native/routines.h`, gerado por `tools/routines.py`), o mapa é reconhecido durante o jogo e a memória usa os endereços já conhecidos da tradução. O código do aviso é a soma dos itens `NO_*`. `tests/Trade.java` passa na rev 1 e em duas compilações do pret com endereços e rotinas alterados, uma com os endereços conhecidos da PT-BR. Na 0.26 o teste passou também na ROM PT-BR, incluindo cancelamento e evolução com item. O teste fecha diálogos iniciados pela repetição de A antes de verificar a caminhada.
 - `tools/doll.py` segue as medidas da folha: cerca de 23 pixels do GBA de altura, rosto com queixo, olhos pintados de frente e de perfil, boné alto. A câmera fica quase de frente, como na folha.
 - `tools/ink.py` desenha o contorno externo e as linhas entre as peças.
 - A protagonista feminina usa o modelo 3D, porque a folha só traz o personagem masculino.

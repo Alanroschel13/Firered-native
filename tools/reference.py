@@ -127,5 +127,5 @@ w=(p[...,2]>p[...,0]+35)&(p[...,2]>p[...,1]+12);w[:17*64+20]=0;w[:,:7*64]=0;w[:,
 w=cv2.erode(cv2.morphologyEx(w.astype(np.uint8),cv2.MORPH_CLOSE,np.ones((15,15))),np.ones((7,7)))
 k[w>0]=3;p[w>0]=cv2.GaussianBlur(p,(0,0),7)[w>0]
 p=p.clip(0,255).astype(np.uint8)
-Image.fromarray(p).save(ROOT/'hd/pallet.jpg',quality=93,subsampling=0)
-Image.fromarray(k*32).save(ROOT/'hd/pallet.png',optimize=True)
+Image.fromarray(p).save(ROOT/'hd/maps/078.jpg',quality=93,subsampling=0)
+Image.fromarray(k*32).save(ROOT/'hd/maps/078.png',optimize=True)

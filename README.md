@@ -2,9 +2,43 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.26
+
+- Integra a 0.25 do Claude com os controles da branch perf-map. SELECT e START ficam abaixo de A/B, inclusive no modo invertido. Arrastar o direcional mantém o mesmo grupo de toque.
+- O protagonista e os NPCs passam de 80% para 90% do desenho original. Os pés permanecem ancorados e a sombra acompanha a mudança.
+- No Túnel Rochoso, toque e solte L sozinho para iluminar os dois andares sem ensinar Flash. A iluminação é temporária e termina ao sair, reiniciar ou carregar um estado. Com a evolução por troca habilitada em Menu → Cheats, L + R continua pedindo a evolução. A combinação não acende o Flash.
+- As pinturas opcionais da Rota 1 e da Floresta de Viridian usam o mesmo carregamento por partes das cidades da 0.25. Veja [PINTURAS.md](PINTURAS.md).
+
+## Versão 0.25
+
+- **Evolução por troca na tradução**: a 0.24 recusava a ROM PT-BR, que tem rotinas alteradas. A busca agora depende de menos trechos iguais. Se algo ainda faltar, o aviso mostra um código.
+
+## Versão 0.24
+
+- **Evoluir Pokémon de troca**: ligue em **Menu → Cheats** e, no mapa, aperte **L e R juntos**. O primeiro da equipe que evolui por troca evolui com a cena original. Quem precisa de item, como Onix, deve estar segurando o item, que é gasto. Com o cheat ligado, L e R não abrem a Ajuda no mapa.
+
+## Versão 0.23
+
+- **Proporção**: o personagem principal e todos os NPCs ficaram 20% menores, perto da altura das portas.
+
+## Versão 0.22
+
+- **Corrida refeita** de Red e Green: joelhos e cotovelos dobram, o calcanhar sobe, os braços vão contra as pernas e o corpo sai do chão entre as passadas.
+
+## Versão 0.21
+
+- **Todas as cidades de Kanto pintadas**: Viridian, Vermilion, Lavender, Celadon, Fuchsia, Cinnabar e Saffron se juntam a Pallet, Pewter e Cerulean.
+- As rotas reaproveitam 1.595 blocos dessas pinturas.
+
+## Versão 0.20
+
+- **Cerulean pintada no Nano Banana** a partir do mapa exportado do jogo, com Pewter como referência de estilo.
+- Montanhas, entradas de caverna, cercas brancas, sebes e margens de Cerulean passam para os outros mapas. Os blocos reaproveitados subiram de 340 para 809.
+
 ## Versão 0.19
 
-SELECT e START ficam do lado dos botões A/B. Um toque no direcional continua controlando o movimento até soltar o dedo. No Túnel Rochoso, pressione L durante a exploração para iluminar os dois andares sem exigir Flash na equipe. O efeito é temporário. Veja como [preparar os mapas pintados](PINTURAS.md).
+- **Pewter usa a pintura completa** feita a partir do mapa exportado do jogo. O aplicativo aceita agora uma pintura por mapa, carregada aos poucos em volta da câmera.
+- Os desenhos de Pewter (árvores, Centro Pokémon, loja, ginásio, toras, barrancos, arbustos, placas e flores) passam a valer em todas as cidades e rotas que usam os mesmos blocos. Grama, terra e calçamento também vêm dessa pintura.
 
 ## Versão 0.18
 

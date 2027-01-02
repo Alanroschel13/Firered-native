@@ -1,5 +1,6 @@
 #include "scene.h"
 #include "cheats.h"
+#include "trade.h"
 static int buttons;
 uint16_t frame565[160*240];
 static int16_t pcm[8192];
@@ -16,20 +17,33 @@ static size_t soundFn(const int16_t* buf,size_t n){
 // Flash is a display shortcut. The game masks the outside of WIN0 in Rock
 // Tunnel. Expose the same layers there as inside, without changing the save,
 // the party, the ROM or the game's GPU registers. Keep ordinary L elsewhere.
-static bool tunnelLight;
+static bool tunnelLight, lightPending, chord;
+static void resetLight(void){tunnelLight=lightPending=chord=false;}
 static bool lightFrame(struct GBA* g,int input){
  unsigned layout=g->memory.wram[headerWord]+0x120b8-tableShift;
  const uint16_t* io=g->memory.io;
  if(layout!=0x0832520c && layout!=0x08326130){
-  tunnelLight=false;
+  resetLight();
   return false;
  }
  if((io[0]&0x3ec7)!=0x3e40 || (io[5]&0xffbf)!=0x1d01 ||
     (io[6]&0xffbf)!=0x1c02 || (io[7]&0xffbf)!=0x1e03 ||
-    (io[0x48/2]&31)!=31 || (io[0x4a/2]&31)!=1)return false;
- if(input&1024)tunnelLight=true;
+    (io[0x48/2]&31)!=31 || (io[0x4a/2]&31)!=1){
+  lightPending=false;
+  chord=(input&(KEY_L|KEY_R))!=0;
+  return false;
+ }
+ // Wait for release: either shoulder may start the trade gesture.
+ if(input&KEY_R){chord=true;lightPending=false;}
+ if(input&KEY_L){
+  buttons&=~KEY_L;
+  lightPending=!chord;
+ }else if(!(input&KEY_R)){
+  if(lightPending&&!chord)tunnelLight=true;
+  lightPending=chord=false;
+ }
  if(!tunnelLight)return false;
- buttons&=~1024;
+
  struct GBAVideoRenderer* r=g->video.renderer;
  r->writeVideoRegister(r,0x4a,(io[0x4a/2]&0xff00)|(io[0x48/2]&0x3f));
  return true;
@@ -39,16 +53,18 @@ static void endLightFrame(struct GBA* g){
  r->writeVideoRegister(r,0x4a,g->memory.io[0x4a/2]);
 }
 int beginGame(const void* romBuf){
- tunnelLight=false;
- findTables(romBuf);looksReady=false;
+ resetLight();findTables(romBuf);looksReady=false;tradeBegin(romBuf);
  retro_set_environment(envFn);retro_set_video_refresh(videoFn);retro_set_audio_sample_batch(soundFn);
  retro_set_input_poll(pollFn);retro_set_input_state(keyFn);retro_init();
  struct retro_game_info info={.data=romBuf,.size=16777216};
  return retro_load_game(&info);
 }
 int playFrame(int input){
- buttons=cheatButtons(input);used=0;
+ used=0;
  struct GBA* machine=core->board;
+ uint8_t* fast=(uint8_t*)machine->memory.iwram;
+ bool call;
+ buttons=cheatButtons(tradeFrame(input,(uint8_t*)machine->memory.rom,(uint8_t*)machine->memory.wram,fast,&call));
  if(!(animFrame%3)){
   biome=enabledScene&&((machine->memory.io[7]>>8)&31)==26?detect((const unsigned char*)machine->video.vram,machine->memory.wram):-1;
   if(biome>=0)paintScene(biome,animFrame);
@@ -64,6 +80,7 @@ int playFrame(int input){
  bool lit=lightFrame(machine,input);
  retro_run();
  if(lit)endLightFrame(machine);
+ if(call)tradeDone((uint8_t*)machine->memory.wram,fast);
  undoCheats(&changes);
  return biome;
 }
@@ -71,8 +88,14 @@ int playFrame(int input){
 #include <jni.h>
 #include "field.h"
 JNIEXPORT void JNICALL Java_br_firered_Campaign_setCheats(JNIEnv* e,jclass cls,jint mask){
- cheatMask=mask&2047u;
+ cheatMask=mask&4095u;
  rapidPhase=0;
+}
+// Result of the last L+R, once. See the names in trade.h.
+JNIEXPORT jint JNICALL Java_br_firered_Campaign_tradeNotice(JNIEnv* e,jclass cls){
+ int n=trade.notice;
+ trade.notice=0;
+ return n;
 }
 JNIEXPORT jbyteArray JNICALL Java_br_firered_Campaign_capture(JNIEnv* e,jclass cls){
  size_t len=retro_serialize_size();
@@ -93,7 +116,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_restore(JNIEnv* e,jclass cls
  if(!src)return 0;
  bool ok=retro_unserialize(src,len);
  (*e)->ReleaseByteArrayElements(e,data,src,JNI_ABORT);
- if(ok){tunnelLight=false;rapidPhase=buttons=used=animFrame=0;biome=-1;}
+ if(ok){resetLight();rapidPhase=buttons=used=animFrame=trade.wait=0;biome=-1;}
  return ok;
 }
 JNIEXPORT void JNICALL Java_br_firered_Campaign_advance(JNIEnv* e,jclass cls,jint keys,jint extra,jboolean fancy){
@@ -115,7 +138,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_replaceSave(JNIEnv* e,jclass
  if(!core||!save||(*e)->GetArrayLength(e,save)!=131072)return 0;
  (*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
  retro_reset();
- tunnelLight=false;rapidPhase=buttons=used=animFrame=0;biome=-1;
+ resetLight();rapidPhase=buttons=used=animFrame=trade.wait=0;biome=-1;
  return 1;
 }
 JNIEXPORT jint JNICALL Java_br_firered_Campaign_step(JNIEnv* e,jclass cls,jint keys,jshortArray video,jshortArray audio,jboolean fancy){

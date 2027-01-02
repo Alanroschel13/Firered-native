@@ -154,7 +154,7 @@ public final class Materials {
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int i=y*w+x,m=mask.getSample(x,y,0)/32;
             if(m==1 || m==2){pix[i]=ground(pix[i],m,x,y,mask);continue;}
-            if(m==3 || m==4)continue;
+            if(m==3 || m==4 || m==5)continue;
             int p=pix[i], l=lum(p);
             if(l<10)continue;
             int u=x&63,v=y&63,k=64*v+u;
@@ -188,13 +188,8 @@ public final class Materials {
                     d+=flat*(3*Math.sin(.81*u+Math.sin(.15*v))+2*Math.cos(u*.31));
                     warmth=4;
                 }
-            }else if(m==5 || m==6){
+            }else if(m==6){
                 d+=flat*grain[k]*.35;
-                if(m==5){
-                    int joint=(u+32*(v/32))&63;
-                    if(v%32==0||joint==0)d-=flat*18;
-                    else if(v%32==1||joint==1)d+=flat*10;
-                }
             }
             double fade=sat((l-12)/42.);
             d*=fade;
@@ -223,6 +218,43 @@ public final class Materials {
         patch(sheet,465,53,222,625,13,.75);
         ImageIO.write(sheet,"png",new File(dst,"materials.png"));
     }
+    static int[] mean(BufferedImage sheet,int x0,int y0){
+        long[] sum=new long[3];
+        for(int p:sheet.getRGB(x0,y0,256,256,null,0,256))for(int k=0;k<3;k++)sum[k]+=p>>16-8*k&255;
+        return new int[]{(int)(sum[0]>>16),(int)(sum[1]>>16),(int)(sum[2]>>16)};
+    }
+    // Ground pixels hold one plain colour per material. Move it to the painted ground.
+    static void repave(BufferedImage image,WritableRaster mask,int[][] step,int[] paving){
+        int w=image.getWidth(),h=image.getHeight();
+        int[] pix=image.getRGB(0,0,w,h,null,0,w);
+        for(int i=0;i<pix.length;i++){
+            int m=mask.getSample(i%w,i/w,0);
+            int p=pix[i];
+            // Town paving around buildings was filed under rock floor.
+            if(m==192&&Math.abs((p>>16&255)-paving[0])<22&&Math.abs((p>>8&255)-paving[1])<22&&Math.abs((p&255)-paving[2])<22)
+                {mask.setSample(i%w,i/w,0,m=160);p=paving[0]<<16|paving[1]<<8|paving[2];}
+            if(m%32!=0||step[m/32]==null)continue;
+            int[] d=step[m/32];
+            pix[i]=clamp((p>>16&255)+d[0])<<16|clamp((p>>8&255)+d[1])<<8|clamp((p&255)+d[2]);
+        }
+        image.setRGB(0,0,w,h,pix,0,w);
+    }
+    // Blocks cut from the paintings by tools/harvest.py. Mask 255 keeps the atlas.
+    static int blocks(String name,BufferedImage image,WritableRaster mask,List<String> list,BufferedImage art,Raster kinds){
+        int count=0;
+        for(int n=0;n<list.size();n++){
+            String[] at=list.get(n).split(" ");
+            if(!at[0].equals(name))continue;
+            int id=Integer.parseInt(at[1]);count++;
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                int k=kinds.getSample(n%16*64+x,n/16*64+y,0);
+                if(k==255)continue;
+                image.setRGB(id%16*64+x,id/16*64+y,art.getRGB(n%16*64+x,n/16*64+y));
+                mask.setSample(id%16*64+x,id/16*64+y,0,k);
+            }
+        }
+        return count;
+    }
     static void save(BufferedImage img, File dst) throws IOException {
         ImageWriter writer=ImageIO.getImageWritersByFormatName("jpeg").next();
         try(FileOutputStream file=new FileOutputStream(dst);
@@ -250,7 +282,16 @@ public final class Materials {
     public static void main(String[] args) throws IOException {
         File src=new File(args[0]), dst=new File(args[1]);
         if(src.getCanonicalFile().equals(dst.getCanonicalFile()))throw new IOException("Use separate output");
-        town=ImageIO.read(new File("hd/pallet.jpg")); palette(town); meadow(dst);
+        town=ImageIO.read(new File("hd/maps/078.jpg")); palette(town);
+        BufferedImage old=ImageIO.read(new File("hd/materials.png")),ground=ImageIO.read(new File("hd/ground.png"));
+        ImageIO.write(ground,"png",new File(dst,"materials.png"));
+        int[][] step=new int[8][];
+        int[][] before={null,mean(old,0,0),mean(old,256,0),null,null,{214,209,194}},after={null,mean(ground,0,0),mean(ground,256,0),null,null,mean(ground,0,512)};
+        for(int m:new int[]{1,2,5}){step[m]=new int[3];for(int k=0;k<3;k++)step[m][k]=after[m][k]-before[m][k];}
+        List<String> list=java.nio.file.Files.readAllLines(java.nio.file.Paths.get("hd/blocks.txt"));
+        BufferedImage art=ImageIO.read(new File("hd/blocks.jpg"));
+        Raster artKinds=ImageIO.read(new File("hd/blocks.png")).getRaster();
+        int reused=0;
         int count=0;
         for(File f:src.listFiles()){
             if(!f.getName().matches("08[0-9a-f]{6}\\.jpg"))continue;
@@ -258,19 +299,16 @@ public final class Materials {
             BufferedImage img=ImageIO.read(f);
             BufferedImage kinds=ImageIO.read(new File(src,name+".png"));
             WritableRaster mask=kinds.getRaster();
-            if(bake(img,mask,roofs.get(name))>0){
-                if(name.equals("082d4b64")){
-                    ceruleanFence(img,mask);
-                    ImageIO.write(kinds,"png",new File(dst,name+".png"));
-                }
-                if(name.equals("082d4b04")||name.equals("082d4b34")){
-                    landscape(img,mask,name.equals("082d4b34"));
-                    ImageIO.write(kinds,"png",new File(dst,name+".png"));
-                }
-                save(img,new File(dst,f.getName()));
-                count++;
-            }
+            bake(img,mask,roofs.get(name));
+            if(name.equals("082d4b64"))ceruleanFence(img,mask);
+            if(name.equals("082d4b04")||name.equals("082d4b34"))landscape(img,mask,name.equals("082d4b34"));
+            repave(img,mask,step,before[5]);
+            reused+=blocks(name,img,mask,list,art,artKinds);
+            ImageIO.write(kinds,"png",new File(dst,name+".png"));
+            save(img,new File(dst,f.getName()));
+            count++;
         }
-        System.out.println("Material atlases "+count);
+        if(reused!=list.size())throw new IOException("Blocks without an atlas");
+        System.out.println("Material atlases "+count+", painted blocks "+reused);
     }
 }
