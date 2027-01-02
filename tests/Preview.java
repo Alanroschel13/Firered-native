@@ -40,7 +40,17 @@ public class Preview implements Deck.Ink {
         assert d.hit(d.cx, 27) == Deck.SPEED && d.hit(width - d.cx, 27) == Deck.MENU;
         assert d.hit(d.cx, 332) == Deck.SAVE && d.hit(width - d.cx, 332) == Deck.LOAD;
         assert d.hit(d.cx, 82) == 1024 && d.hit(width - d.cx, 82) == 2048;
-        assert d.hit(d.cx, 282) == 4 && d.hit(width - d.cx, 282) == 8;
+        assert d.hit(right-32,280)==4 && d.hit(right+32,280)==8;
+        assert d.hit(left,282)==32;
+        assert d.touch(3,left,d.cy,true)==0;
+        for(int y=203;y<=350;y++) assert d.touch(3,left,y,false)==32;
+        assert d.touch(6,right-35,d.cy+24,true)==1;
+        assert d.touch(6,right-32,280,false)==0;
+        assert d.touch(3,left,260,false)==32;
+        assert d.touch(7,right-32,280,true)==4;
+        assert d.touch(7,right+32,280,false)==0;
+        d.release();
+        assert d.touch(3,left,260,false)==0;
         assert d.hit(width / 2, 180) == 0;
       }
       d.layout(width, width == 640, width == 640, false);

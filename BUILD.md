@@ -16,6 +16,18 @@ java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Maps /tmp/game.gba
 
 Sem o terceiro argumento, Maps testa os mesmos enquadramentos e dispensa gravar as 364 capturas. Use um diretório vazio como terceiro argumento para inspecioná-las.
 
+## Validação da versão 0.19
+
+Execute após preparar os atlas finais e compilar o núcleo host conforme indicado abaixo. O comando de Preview precisa de uma captura PNG no caminho indicado por CAPTURA. Veja [PINTURAS.md](PINTURAS.md) para os insumos privados opcionais.
+
+```bash
+java -jar /tmp/build/ecj.jar -8 -proc:none -d "$dest" Deck.java tools/{Materials,MapTextures}.java tests/{Campaign,Maps,Flash,Paintings,Preview}.java
+java -Xmx384m -cp "$dest" br.firered.MapTextures build/paintings-source "$dest/paintings"
+java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Flash /tmp/game.gba
+java -Djava.library.path=/tmp/jnicheck -cp "$dest" br.firered.Paintings /tmp/game.gba "$dest"
+java -ea -cp "$dest" br.firered.Preview "$CAPTURA" "$dest/controle-"
+```
+
 ## Exportação para pintura de cenários
 
 A partir dos atlas finais da seção anterior, use a árvore de pret/pokefirered na revisão ce6406d8c2eaf46d543c8a2606de0c3cb1951982 para os nomes e eventos. Defina PRET com o caminho local. Mantenha o destino privado e fora do repositório. Requer Python 3.9+, NumPy e Pillow no host.

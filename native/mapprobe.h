@@ -113,3 +113,22 @@ JNIEXPORT void JNICALL Java_br_firered_Maps_redraw(JNIEnv* e,jclass c){
  for(int y=0;y<160;y++)memcpy(frame565+y*240,(const uint16_t*)pic+y*stride,480);
 }
 JNIEXPORT void JNICALL Java_br_firered_Maps_clock(JNIEnv* e,jclass c,jint frame){animFrame=frame;}
+
+// Exercise the same window registers used by Rock Tunnel, with a small
+// rectangular opening so the lit and dark pixel counts are predictable.
+JNIEXPORT jint JNICALL Java_br_firered_Flash_probe(JNIEnv* e,jclass c,jint keys){
+ struct GBA* g=core->board;
+ struct GBAVideoRenderer* r=g->video.renderer;
+ uint16_t* io=g->memory.io;
+ int reg[]={0x40,0x44,0x48,0x4a,0}, val[]={0x6090,0x3868,0x1f1f,0x101,0x3e40};
+ for(int k=0;k<5;k++){io[reg[k]/2]=val[k];r->writeVideoRegister(r,reg[k],val[k]);}
+ buttons=keys;
+ bool lit=lightFrame(g,keys);
+ for(int n=0;n<2;n++){for(int y=0;y<160;y++)r->drawScanline(r,y);r->finishFrame(r);}
+ const void* pic;size_t stride;r->getPixels(r,&stride,&pic);
+ int visible=0;
+ for(int y=0;y<160;y++)for(int x=0;x<240;x++)
+  visible+=((const uint16_t*)pic)[y*stride+x]!=0;
+ if(lit)endLightFrame(g);
+ return visible | (buttons<<16);
+}

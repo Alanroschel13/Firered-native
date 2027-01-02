@@ -13,7 +13,33 @@ static void videoFn(const void* buf,unsigned w,unsigned h,size_t pitch){
 static size_t soundFn(const int16_t* buf,size_t n){
  if(used+2*n<=8192){memcpy(pcm+used,buf,n*4);used+=n*2;}return n;
 }
+// Flash is a display shortcut. The game masks the outside of WIN0 in Rock
+// Tunnel. Expose the same layers there as inside, without changing the save,
+// the party, the ROM or the game's GPU registers. Keep ordinary L elsewhere.
+static bool tunnelLight;
+static bool lightFrame(struct GBA* g,int input){
+ unsigned layout=g->memory.wram[headerWord]+0x120b8-tableShift;
+ const uint16_t* io=g->memory.io;
+ if(layout!=0x0832520c && layout!=0x08326130){
+  tunnelLight=false;
+  return false;
+ }
+ if((io[0]&0x3ec7)!=0x3e40 || (io[5]&0xffbf)!=0x1d01 ||
+    (io[6]&0xffbf)!=0x1c02 || (io[7]&0xffbf)!=0x1e03 ||
+    (io[0x48/2]&31)!=31 || (io[0x4a/2]&31)!=1)return false;
+ if(input&1024)tunnelLight=true;
+ if(!tunnelLight)return false;
+ buttons&=~1024;
+ struct GBAVideoRenderer* r=g->video.renderer;
+ r->writeVideoRegister(r,0x4a,(io[0x4a/2]&0xff00)|(io[0x48/2]&0x3f));
+ return true;
+}
+static void endLightFrame(struct GBA* g){
+ struct GBAVideoRenderer* r=g->video.renderer;
+ r->writeVideoRegister(r,0x4a,g->memory.io[0x4a/2]);
+}
 int beginGame(const void* romBuf){
+ tunnelLight=false;
  findTables(romBuf);looksReady=false;
  retro_set_environment(envFn);retro_set_video_refresh(videoFn);retro_set_audio_sample_batch(soundFn);
  retro_set_input_poll(pollFn);retro_set_input_state(keyFn);retro_init();
@@ -35,7 +61,9 @@ int playFrame(int input){
   applyCheats(&changes,(uint8_t*)machine->memory.wram,combat);
  }
  animFrame++;
+ bool lit=lightFrame(machine,input);
  retro_run();
+ if(lit)endLightFrame(machine);
  undoCheats(&changes);
  return biome;
 }
@@ -65,7 +93,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_restore(JNIEnv* e,jclass cls
  if(!src)return 0;
  bool ok=retro_unserialize(src,len);
  (*e)->ReleaseByteArrayElements(e,data,src,JNI_ABORT);
- if(ok){rapidPhase=buttons=used=animFrame=0;biome=-1;}
+ if(ok){tunnelLight=false;rapidPhase=buttons=used=animFrame=0;biome=-1;}
  return ok;
 }
 JNIEXPORT void JNICALL Java_br_firered_Campaign_advance(JNIEnv* e,jclass cls,jint keys,jint extra,jboolean fancy){
@@ -87,7 +115,7 @@ JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_replaceSave(JNIEnv* e,jclass
  if(!core||!save||(*e)->GetArrayLength(e,save)!=131072)return 0;
  (*e)->GetByteArrayRegion(e,save,0,131072,(jbyte*)savedata);
  retro_reset();
- rapidPhase=buttons=used=animFrame=0;biome=-1;
+ tunnelLight=false;rapidPhase=buttons=used=animFrame=0;biome=-1;
  return 1;
 }
 JNIEXPORT jint JNICALL Java_br_firered_Campaign_step(JNIEnv* e,jclass cls,jint keys,jshortArray video,jshortArray audio,jboolean fancy){

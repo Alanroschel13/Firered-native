@@ -24,26 +24,47 @@ final class Deck {
     cy = 181;
     zoom = Math.min(large ? 1.12f : 1f, (side - 10) / 140f);
   }
-  int hit(float x, float y) {
-    boolean left = x < w / 2;
-    float off = (left ? x : w - x) - cx;
-    if (Math.abs(off) > Math.max(cx, 78))
-      return 0;
-    if (y < 55)
-      return left ? SPEED : MENU;
-    if (y > 304)
-      return left ? SAVE : LOAD;
-    if (y < 105)
-      return left ? 1024 : 2048;
-    if (y > 258)
-      return left ? 4 : 8;
-    float dx = (x - (left ? cx : w - cx)) / zoom, dy = (y - cy) / zoom;
-    if (left != swap) {
-      if (dx * dx + dy * dy < 121)
-        return 0;
-      return Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 128 : 64 : dy > 0 ? 32 : 16;
+  // Keep each finger in its original control group until pointer-up.
+  private final int[] captured = new int[32];
+  void release() { java.util.Arrays.fill(captured, 0); }
+  int touch(int id, float x, float y, boolean start) {
+    if (id < 0 || id >= captured.length) return 0;
+    if (start) {
+      int key = hit(x, y);
+      boolean onPad = (x < w/2) != swap && Math.abs(x - (swap ? w-cx : cx)) <= 75*zoom
+          && Math.abs(y-cy) <= 78*zoom;
+      captured[id] = onPad || (key > 0 && (key & 240) != 0) ? 240 : key;
+      return key;
     }
-    return dx * 35 - dy * 24 >= 0 ? 256 : 1;
+    int first = captured[id];
+    if (first == 240) return direction(x, y);
+    int now = hit(x, y);
+    if (first == 1 || first == 256) return now == 1 || now == 256 ? now : 0;
+    return first > 0 && now == first ? first : 0;
+  }
+  private int direction(float x,float y) {
+    float dx = x - (swap ? w-cx : cx), dy = y-cy;
+    if (dx*dx + dy*dy < 121*zoom*zoom || Math.abs(dx) > 115*zoom) return 0;
+    return Math.abs(dx)>Math.abs(dy) ? dx>0 ? 128 : 64 : dy>0 ? 32 : 16;
+  }
+  int hit(float x, float y) {
+    boolean left = x < w/2;
+    float off = x - (left ? cx : w-cx);
+    if (Math.abs(off) <= 59 && y >= 11 && y <= 49) return left ? SPEED : MENU;
+    if (Math.abs(off) <= 59 && y >= 312 && y <= 348) return left ? SAVE : LOAD;
+    if (Math.abs(off) <= 46 && y >= 59 && y <= 93) return left ? 1024 : 2048;
+    if (left != swap) {
+      if (Math.abs(off) <= 76*zoom && y >= 102 && y <= 294) return direction(x,y);
+      return 0;
+    }
+    if (y >= 262 && y <= 298) {
+      if (Math.abs(off + 32) <= 29) return 4;
+      if (Math.abs(off - 32) <= 29) return 8;
+      return 0;
+    }
+    float dx=off/zoom, dy=(y-cy)/zoom;
+    if (Math.abs(dx)>76 || dy < -72 || dy>70) return 0;
+    return dx*35-dy*24>=0 ? 256 : 1;
   }
   void circle(Ink p, float x, float y, float r, int tint) {
     p.box(x - r, y - r, 2 * r, 2 * r, r, tint);
@@ -71,8 +92,12 @@ final class Deck {
     p.screen(side, top, width, h);
     for (int i = 0; i < 2; i++) {
       float x = i == 0 ? cx : w - cx;
-      pill(p, x, 82, i == 0 ? "L" : "R", (mask & (1024 << i)) != 0);
-      pill(p, x, 282, i == 0 ? "SELECT" : "START", (mask & (4 << i)) != 0);
+      pill(p, x, 77, i == 0 ? "L  ·  FLASH" : "R", (mask & (1024 << i)) != 0);
+      float keyX = (swap ? cx : w-cx) + (i==0 ? -32 : 32);
+      boolean held = (mask & (4 << i)) != 0;
+      p.box(keyX-29,262,58,36,11,RIM);
+      p.box(keyX-28,263,56,33,10,held ? GOLD : PANEL);
+      p.type(i==0 ? "SELECT" : "START",keyX,280,10,held ? BACK : LIGHT);
       p.box(x - 59, 11, 118, 38, 14, i == 0 && speed > 1 ? 0xff512b36 : PANEL);
       p.box(x - 59, 312, 118, 36, 13, PANEL);
       float u = x - 41;

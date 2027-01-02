@@ -1,5 +1,11 @@
 # Continuidade do FireRed PT-BR HD
 
+## Versão 0.19 — controles, Flash e fundos pintados
+
+- SELECT e START acompanham A/B ao inverter o layout. O direcional tem uma área livre embaixo e cada dedo mantém o grupo de botões onde começou. O teste Preview cobre seis larguras, modo grande, analógico e inversão, incluindo deslizar até a margem inferior enquanto outro dedo segura B.
+- No Túnel Rochoso, pressionar L ao caminhar expõe as camadas fora da janela de luz. O efeito vale nos dois andares. Ele termina quando o jogador sai, reinicia ou carrega um estado. Não ensina o golpe, não dá um HM, não consome PP e não edita o save. O L continua com a função normal fora desse contexto. O teste Flash simula a janela de escuridão no renderizador do núcleo com os mapas da ROM.
+- As pinturas 079, 080, 081, 089 e 117 são carregadas uma por vez em segundo plano a 32 texels por bloco. O desenho continua em 960 × 640. O motor compara os blocos visíveis com o layout, evita usar a pintura em blocos modificados e recorre ao atlas em caso de posição ambígua. A câmera foi testada em 1.350 posições incluindo a repetição de Cerulean. Das 414 amostras da floresta, seis precisaram do atlas de reserva. A coincidência com o mapa lógico não garante o alinhamento artístico de todas as passagens.
+- As quatro imagens particulares de Maps 1.zip continuam fora do repositório público. A pintura de Pewter foi criada separadamente com a geometria do mapa exportado e as referências de Viridian e Pallet. Os passos para continuar estão em [PINTURAS.md](PINTURAS.md).
 ## Pinturas por mapa após a 0.18
 
 O exportador de cenários gera 357 referências completas. Dos 364 layouts testados, seis são sobras sem uso (4, 14, 46, 52, 53 e 54) e o 78 já possui a pintura de Pallet. O pacote inicial repete quatro exemplos dos pacotes 01 e 02. Os arquivos de referência não incluem sprites dinâmicos, controles ou HUD. O material de entrada e o prompt estão descritos em BUILD.md e tools/map-prompt.txt.

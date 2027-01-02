@@ -2,6 +2,10 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.19
+
+SELECT e START ficam do lado dos botões A/B. Um toque no direcional continua controlando o movimento até soltar o dedo. No Túnel Rochoso, pressione L durante a exploração para iluminar os dois andares sem exigir Flash na equipe. O efeito é temporário. Veja como [preparar os mapas pintados](PINTURAS.md).
+
 ## Versão 0.18
 
 O mapa HD usa materiais de Pallet em telhados, arbustos, placas, cercas, grama e caminhos. A aplicação é feita durante a montagem do APK. Veja os [detalhes de cobertura](CONTINUIDADE.md).

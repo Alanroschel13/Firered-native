@@ -16,6 +16,8 @@ public class Campaign extends Activity {
   static native int fieldBitmap(Bitmap target);
   static native void fieldArt(int[] data, boolean town);
   static native int fieldNeeds();
+  static native int paintingNeeded();
+  static native boolean installPainting(int id, java.nio.ByteBuffer pixels);
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);
@@ -668,6 +670,43 @@ public class Campaign extends Activity {
       });
       return false;
     }
+    int paintingLoading, paintingMissing;
+    void requestPainting() {
+      if (paintingLoading != 0) return;
+      int id = paintingNeeded();
+      if (id == 0 || paintingMissing == id) return;
+      paintingLoading = id;
+      ART_LOADER.execute(() -> {
+        java.nio.ByteBuffer pixels = null;
+        Bitmap b = null;
+        try {
+          b = readField("paintings/" + id + ".jpg");
+          int w = b.getWidth(), h = b.getHeight();
+          if (w != (id == 117 ? 54 : id == 89 ? 24 : 48) * 32 ||
+              h != (id == 117 ? 69 : 40) * 32) throw new IOException("Map dimensions");
+          java.nio.ByteBuffer data = java.nio.ByteBuffer.allocateDirect(w*h*4)
+              .order(java.nio.ByteOrder.nativeOrder());
+          java.nio.IntBuffer dst = data.asIntBuffer();
+          int[] strip = new int[w*16];
+          for (int y=0; y<h; y+=16) {
+            b.getPixels(strip,0,w,0,y,w,16);
+            dst.put(strip);
+          }
+          pixels = data;
+        } catch (IOException | RuntimeException | OutOfMemoryError ex) {
+          android.util.Log.w("FireRed", "Painting " + id, ex);
+        } finally {
+          if (b != null) b.recycle();
+        }
+        final java.nio.ByteBuffer result = pixels;
+        runOnUiThread(() -> {
+          paintingLoading = 0;
+          if (pad != this || isDestroyed()) return;
+          if (result == null) paintingMissing = id;
+          else if (paintingNeeded() == id) installPainting(id,result);
+        });
+      });
+    }
     boolean casting;
     // Character sheets, read when someone new shows up on the map.
     void loadCast() {
@@ -706,6 +745,7 @@ public class Campaign extends Activity {
       fieldCode = fancy && hdScreen != null && loadTiles() ? fieldBitmap(hdScreen) : -1;
       if (fieldCode >= 0) {
         loadCast();
+        requestPainting();
       } else {
         buf.rewind();
         screen.copyPixelsFromBuffer(buf);
@@ -816,6 +856,7 @@ public class Campaign extends Activity {
       if (scale <= 0 || !active)
         return true;
       int action = e.getActionMasked();
+      if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_CANCEL) deck.release();
       if (action == MotionEvent.ACTION_CANCEL) {
         mask = tap = 0;
         invalidate();
@@ -829,7 +870,9 @@ public class Campaign extends Activity {
         float x = e.getX(j) / scale, y = (e.getY(j) - vertical) / scale;
         if (y < 0 || y > 360)
           continue;
-        int hit = deck.hit(x, y);
+        boolean start = (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
+            && j == e.getActionIndex();
+        int hit = deck.touch(e.getPointerId(j), x, y, start);
         if (hit < 0 && action == MotionEvent.ACTION_DOWN) {
           feedback();
           if (hit == Deck.SPEED) {

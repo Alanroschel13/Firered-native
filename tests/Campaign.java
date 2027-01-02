@@ -14,6 +14,8 @@ public class Campaign {
   static native int fieldFrame(java.nio.ByteBuffer buffer);
   static native void fieldArt(int[] data, boolean town);
   static native int fieldNeeds();
+  static native int paintingNeeded();
+  static native boolean installPainting(int id, java.nio.ByteBuffer pixels);
   static native String fieldCast();
   static native boolean fieldSheet(String name, int[] pixels, int width);
   static native boolean fieldPrepare(int[] data, java.nio.ByteBuffer buffer);

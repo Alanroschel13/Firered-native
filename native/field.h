@@ -23,7 +23,7 @@ static int fieldClock;
 static uint32_t terrain[1024][1024];
 static unsigned artRevision;
 #ifdef TEST_JNI
-static int grassSamples;
+static int grassSamples,observedLeft,observedTop;
 #endif
 static bool invalidateTerrain(unsigned layout,const short ids[256],const uint32_t* paint[256]){
  static short old[256];
@@ -217,6 +217,81 @@ static int fieldOrigin(const uint8_t* rom,unsigned layout,const short* ids,int s
  }
  return best>=6?origin:-1;
 }
+// Local painted maps use 32 samples per block. Only one decoded map is retained.
+static const struct Painting {int id,w,h;} paintings[]={
+ {79,48,40},{80,48,40},{81,48,40},{89,24,40},{117,54,69}
+};
+static struct {int id; uint32_t* data; jobject ref;} activePaint;
+static const struct Painting* paintingFor(const uint8_t* rom,unsigned layout){
+ for(int i=0;i<5;i++){
+  const struct Painting* p=paintings+i;
+  if(rom32(rom,0x34ebfc+tableShift+4*(p->id-1))==layout &&
+     rom32(rom,layout)==(unsigned)p->w&&rom32(rom,layout+4)==(unsigned)p->h)return p;
+ }
+ return NULL;
+}
+JNIEXPORT jint JNICALL Java_br_firered_Campaign_paintingNeeded(JNIEnv* e,jclass c){
+ unsigned a,b;
+ if(!core)return 0;
+ struct GBA* g=core->board;
+ unsigned layout=fieldLayout(g,&a,&b);
+ const struct Painting* p=layout?paintingFor((const uint8_t*)g->memory.rom,layout):NULL;
+ return p&&activePaint.id!=p->id?p->id:0;
+}
+JNIEXPORT jboolean JNICALL Java_br_firered_Campaign_installPainting(JNIEnv* e,jclass c,jint id,jobject data){
+ if(!data||Java_br_firered_Campaign_paintingNeeded(e,c)!=id)return 0;
+ for(int i=0;i<5;i++)if(paintings[i].id==id){
+  if((*e)->GetDirectBufferCapacity(e,data)!=paintings[i].w*paintings[i].h*4096)return 0;
+  uint32_t* pixels=(*e)->GetDirectBufferAddress(e,data);
+  if(!pixels)return 0;
+  jobject ref=(*e)->NewGlobalRef(e,data);
+  if(!ref)return 0;
+  if(activePaint.ref)(*e)->DeleteGlobalRef(e,activePaint.ref);
+  activePaint.ref=ref;activePaint.data=pixels;activePaint.id=id;artRevision++;
+  return 1;
+ }
+ return 0;
+}
+// Find the viewport in the static layout. Compare canonical block numbers so
+// that duplicate tiles count. Reuse results during sub-block camera movement.
+static int paintedOrigin(const uint8_t* cells,const struct Painting* p,const short* ids,int sx,int sy){
+ static short prev[256],grid[54*69];
+ static const uint8_t* last;
+ static int px,py,result;
+ int w=p->w,h=p->h;
+ if(last!=cells){
+  last=cells;px=-1;
+  for(int i=0;i<w*h;i++){
+   int id=(cells[i*2]|cells[i*2+1]<<8)&1023;
+   const uint16_t* m=fieldBook.maps[id];
+   grid[i]=id;
+   for(unsigned j=fieldHash(m);fieldBook.table[j]>=0;j=(j+1)&4095)
+    if(!memcmp(m,fieldBook.maps[fieldBook.table[j]],24)){grid[i]=fieldBook.table[j];break;}
+  }
+ }
+ if(px==sx&&py==sy&&!memcmp(prev,ids,sizeof prev))return result;
+ memcpy(prev,ids,sizeof prev);px=sx;py=sy;
+ int best=0,second=0;result=-1;
+ // The player stays near screen centre. Include the map margins at connections.
+ for(int y=-6;y<h-3;y++)for(int x=-8;x<w-5;x++){
+  int score=0;
+  for(int j=0;j<11;j++){
+   const short* row=ids+((sy+j)&15)*16;
+   int v=y+j<0?0:y+j>=h?h-1:y+j;
+   for(int i=0;i<16;i++){
+    int u=x+i<0?0:x+i>=w?w-1:x+i;
+    bool edge=u!=x+i||v!=y+j;
+    bool match=row[(sx+i)&15]==grid[v*w+u];
+    score+=edge?(match?1:0):(match?2:-4);
+   }
+   if(score+32*(10-j)<best-1)break;
+  }
+  if(score>best){second=best;best=score;result=(y+6)*64+x+8;}
+  else if(score>second)second=score;
+ }
+ if(best<56||best==second)result=-1;
+ return result;
+}
 // Fades and weather change the palettes linearly. Recover gain and offset.
 static bool fieldTone(const struct GBA* g,const uint8_t* rom,unsigned primary,unsigned secondary,int* gain,int* offset){
  unsigned a=rom32(rom,primary+8)&0xffffff,b=rom32(rom,secondary+8)&0xffffff;
@@ -278,18 +353,26 @@ static int composeField(uint32_t* dst){
   if(id<0)fieldUnknown++;
   art[i]=id<0?NULL:id<640?fieldSets[first].pixels+id*4096:fieldSets[second].pixels+(id-640)*4096;
  }
- int origin=layout==palletLayout?fieldOrigin(rom,layout,ids,sx,sy):-1;
- int left=origin%24-7,top=origin/24-5;
  const uint8_t* cells=rom+(rom32(rom,layout+12)&0xffffff);
+ const struct Painting* scene=activePaint.id?paintingFor(rom,layout):NULL;
+ if(scene&&scene->id!=activePaint.id)scene=NULL;
+ int origin=scene?paintedOrigin(cells,scene,ids,sx>>4,sy>>4):
+     layout==palletLayout?fieldOrigin(rom,layout,ids,sx,sy):-1;
+ int left=scene?origin%64-8:origin%24-7,top=scene?origin/64-6:origin/24-5;
+ int mw=scene?scene->w:24,mh=scene?scene->h:20;
+#ifdef TEST_JNI
+ observedLeft=left;observedTop=top;
+#endif
  // Position of a ring slot in the painting, or NULL.
  const uint32_t* paint[256]={0};
  if(origin>=0)for(int i=0;i<256;i++){
   int x=left+(((i&15)-(sx>>4))&15),y=top+(((i>>4)-(sy>>4))&15);
-  if((unsigned)x>=24||(unsigned)y>=20)continue;
-  const uint8_t* p=cells+2*(y*24+x);
+  if((unsigned)x>=(unsigned)mw||(unsigned)y>=(unsigned)mh)continue;
+  const uint8_t* p=cells+2*(y*mw+x);
   // Some blocks exist twice with the same drawing, so compare contents.
   int id=(p[0]|p[1]<<8)&1023;
-  if(ids[i]>=0&&!memcmp(fieldBook.maps[id],fieldBook.maps[ids[i]],24))paint[i]=&fieldTown[y*64][x*64];
+  if(ids[i]>=0&&!memcmp(fieldBook.maps[id],fieldBook.maps[ids[i]],24))paint[i]=scene?
+   activePaint.data+32*(y*32*mw+x):&fieldTown[y*64][x*64];
  }
  static uint8_t erase[38400];
  memset(erase,0,sizeof erase);
@@ -357,9 +440,9 @@ static int composeField(uint32_t* dst){
    int a=u&63,b=w&63;
    int R,G,B;
    if(paint[i]){
-    uint32_t p=paint[i][b*TOWN_W+a];
+    uint32_t p=scene?paint[i][(b>>1)*mw*32+(a>>1)]:paint[i][b*TOWN_W+a];
     R=p>>16&255;G=p>>8&255;B=p&255;
-    if(p>>24==MAT_WATER){
+    if(scene?(art[i]&&(art[i][b*64+a]>>24&7)==MAT_WATER&&B>R+16):p>>24==MAT_WATER){
      reuse=false;
      const int8_t* d=fieldDetail[MAT_WATER][(w+swell)&255][(u+drift)&255];
      R+=d[0];G+=d[1];B+=d[2];
@@ -423,5 +506,5 @@ JNIEXPORT jint JNICALL Java_br_firered_Campaign_fieldFrame(JNIEnv* e,jclass c,jo
  return pixels?composeField(pixels):-1;
 }
 #include "mapprobe.h"
-JNIEXPORT jint JNICALL Java_br_firered_Maps_stat(JNIEnv* e,jclass c,jint i){return i==-1?grassSamples:i>2?actors[i-3].cell:i==2?actorCount:i?fieldUnknown:fieldMatches;}
+JNIEXPORT jint JNICALL Java_br_firered_Maps_stat(JNIEnv* e,jclass c,jint i){return i==-2?observedLeft:i==-3?observedTop:i==-1?grassSamples:i>2?actors[i-3].cell:i==2?actorCount:i?fieldUnknown:fieldMatches;}
 #endif
