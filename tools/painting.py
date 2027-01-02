@@ -71,6 +71,34 @@ def sharpen(image, weights, tile=160, pad=8):
     return out[:h*4, :w*4]
 
 
+def tone(image, rom, number, style=80):
+    """Ajuste linear de cor que aproxima os blocos em comum da pintura de estilo."""
+    mine, other = rom.layouts[number], rom.layouts[style]
+    model = cv2.imread('hd/maps/%03d.jpg' % style)
+    if number in (style, 78) or model is None or mine['primary'] != other['primary']:
+        return image
+
+    def means(art, cells):
+        small = cv2.resize(art, (cells.shape[1]*4, cells.shape[0]*4), interpolation=cv2.INTER_AREA)
+        return {m: np.median([small[y*4:y*4+4, x*4:x*4+4].reshape(-1, 3) for y, x in np.argwhere(cells == m)], 0)
+                for m in np.unique(cells[cells < 640])}
+    a, b = means(image, mine['cells']), means(model, other['cells'])
+    both = sorted(set(a) & set(b))
+    x = np.concatenate([a[m] for m in both])/255
+    y = np.concatenate([b[m] for m in both])/255
+    base = lambda v: np.concatenate([v, np.ones((*v.shape[:-1], 1))], -1)
+    near = np.hstack([np.eye(3), np.zeros((3, 1))]).T
+    keep = np.ones(len(x), bool)
+    for _ in range(5):
+        u = base(x[keep])
+        fit = near+np.linalg.solve(u.T@u+np.eye(4)*keep.sum()*.004, u.T@(y[keep]-u@near))
+        error = np.abs(base(x)@fit-y).max(1)
+        keep = error < max(.05, 2.5*np.median(error))
+    print('Cor: %d blocos em comum, diferença mediana %.1f -> %.1f' % (
+        len(both), np.median(np.abs(x-y))*255, np.median(np.abs(base(x)@fit-y))*255))
+    return (base(image.astype(np.float32)/255)@fit*255).clip(0, 255).astype(np.uint8)
+
+
 def water(rom, layout, atlas):
     """Água que se move por baixo da animação do aplicativo, pelos materiais dos blocos."""
     h, w = layout['cells'].shape
@@ -107,8 +135,13 @@ if __name__ == '__main__':
     big = cv2.resize(big, (w*96, h*96), interpolation=cv2.INTER_AREA)
     xx, yy = ((xx+.5)/64+move[..., 0]/size)*96-.5, ((yy+.5)/64+move[..., 1]/size)*96-.5
     final = cv2.remap(cv2.GaussianBlur(big, (0, 0), .6), xx, yy, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    final = tone(final, rom, int(number))
+    # Só ondula o que a pintura também mostra como água.
+    soft = cv2.GaussianBlur(final, (0, 0), 3).astype(int)
+    wet = water(rom, layout, atlas)
+    wet[soft[..., 0] < soft[..., 2]+25] = 0
     out = Path('hd/maps')
     out.mkdir(exist_ok=True)
     cv2.imwrite(str(out/('%03d.jpg' % int(number))), final,
                 [cv2.IMWRITE_JPEG_QUALITY, 92, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
-    cv2.imwrite(str(out/('%03d.png' % int(number))), water(rom, layout, atlas))
+    cv2.imwrite(str(out/('%03d.png' % int(number))), wet)

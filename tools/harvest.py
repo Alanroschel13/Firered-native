@@ -196,7 +196,9 @@ def main():
             ground = kind[at]
             # Sobre outro tipo de chão só vale o próprio desenho.
             alike = (ground == below[at]) | grow(kind == 0, 2)[at]
-            drawn = (kind == 0)[at] | (~floor & alike)
+            # Longe do desenho, um tufo ou pedrinha da pintura ficaria cortado. A água é do atlas.
+            near = np.where(ground == 3, grow(kind == 0, 3)[at], grow(kind == 0, 10)[at])
+            drawn = (kind == 0)[at] | (~floor & alike & near)
             shade = np.where(floor, shade, 0)
             put = np.where(drawn, DRAWN, np.where(np.isin(ground, list(base)), ground*32+shade.astype(int), KEEP))
             fill = part.copy()

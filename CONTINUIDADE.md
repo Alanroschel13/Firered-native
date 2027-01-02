@@ -2,7 +2,7 @@
 
 ## Versão 0.19 — pinturas em qualquer mapa e blocos reaproveitados
 
-- `hd/maps/NNN.jpg` e `.png` guardam a pintura do layout NNN (64 px por bloco) e a máscara de água. Hoje existem 078 (Pallet) e 080 (Pewter, original em `docs/maps/080.jpg`).
+- `hd/maps/NNN.jpg` e `.png` guardam a pintura do layout NNN (64 px por bloco) e a máscara de água. Hoje existem 078 (Pallet), 080 (Pewter) e 081 (Cerulean). Os originais estão em `docs/maps`.
 - `tools/painting.py` encaixa uma pintura nova. Mede a deriva contra o cenário de `MapExport`, corrige com um polinômio suave e amplia com Real-ESRGAN. Em Pewter o resíduo mediano foi de 0,74 px a 28 px por bloco. Se o resíduo passar de 2 px ou muitos recortes forem rejeitados, a pintura mudou o traçado e precisa ser refeita.
 - `tools/paintings.py` regrava `native/paintings.h`, que diz de quais mapas vizinhos cada pintura aparece.
 - `tools/Paintings.java` corta as pinturas em quadrados de 16x16 blocos no build. `fieldWants` pede os que cercam a câmera, sem segurar o quadro. Até chegarem, vale o atlas. São no máximo 12 quadrados de 4 MiB na memória.
@@ -10,7 +10,11 @@
 - `tools/harvest.py` recorta das pinturas os desenhos repetidos e grava `hd/blocks.*` e `hd/ground.png`. A identificação é pelos pixels do desenho original, sem o chão. `Materials.java` cola esses blocos nos atlas. Pallet fica fora porque a pintura não segue a grade com precisão.
 - Na máscara dos atlas, o bit 16 marca desenho com sombra própria e os 4 bits baixos guardam a sombra pintada sobre o chão. O compositor esmaece essa sombra até o bloco vizinho.
 
-Cada cidade pintada melhora as demais: depois de acrescentar uma, rode `paintings.py` e `harvest.py`. Ainda vêm do atlas antigo montanhas, cercas brancas, água, casas próprias de cada cidade, cavernas e interiores.
+Cada cidade pintada melhora as demais: depois de acrescentar uma, rode `paintings.py` e `harvest.py`. Ainda vêm do atlas antigo água aberta, casas próprias de cada cidade, cavernas e interiores.
+
+### Como foi gerada Cerulean
+
+Nano Banana 3, quadro 1:1, duas referências: o cenário exportado e `docs/maps/080.jpg`. O gerador só aceita 16:9, 9:16 e 1:1, então o mapa de 48x40 blocos recebeu 4 linhas em cima e 4 embaixo, tiradas das rotas vizinhas, e `painting.py` recebeu a margem `4,0,4,0`. O resultado saiu com 1024 px e deslocamento de até 0,6 px. Ele acrescentou uma trilha de terra entre a ponte e a rua, onde o jogo tem grama. É só visual.
 
 
 ## Pinturas por mapa após a 0.18

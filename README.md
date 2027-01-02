@@ -2,6 +2,11 @@
 
 Protótipo Android ARM64 em português. O projeto usa uma cópia local da tradução FireRed PT-BR v1.1. A ROM, o APK com a ROM, os saves e a chave de assinatura ficam fora do repositório.
 
+## Versão 0.20
+
+- **Cerulean pintada no Nano Banana** a partir do mapa exportado do jogo, com Pewter como referência de estilo.
+- Montanhas, entradas de caverna, cercas brancas, sebes e margens de Cerulean passam para os outros mapas. Os blocos reaproveitados subiram de 340 para 809.
+
 ## Versão 0.19
 
 - **Pewter usa a pintura completa** feita a partir do mapa exportado do jogo. O aplicativo aceita agora uma pintura por mapa, carregada aos poucos em volta da câmera.
